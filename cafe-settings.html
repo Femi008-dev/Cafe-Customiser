@@ -15,6 +15,39 @@
         html {
             visibility: hidden;
         }
+
+        #supabaseOAuthMessage,
+        #serviceSaveMessage,
+        #saveMessage {
+            margin-top: 12px;
+        }
+
+        #supabaseConnectionStatus {
+            margin: 15px 0;
+            padding: 12px;
+            border-radius: 8px;
+            background: #F5EFE5;
+            color: #493126;
+        }
+
+        #supabaseProjectSelection {
+            margin-top: 20px;
+        }
+
+        #supabaseProjectSelect {
+            width: 100%;
+        }
+
+        #connectSupabaseBtn,
+        #selectSupabaseProjectBtn {
+            cursor: pointer;
+        }
+
+        #connectSupabaseBtn:disabled,
+        #selectSupabaseProjectBtn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
     </style>
 </head>
 
@@ -581,78 +614,57 @@
         </p>
 
 
-        <!-- SUPABASE -->
+        <!-- SUPABASE OAUTH CONNECTION -->
 
-        <div class="connection-section">
+        <div class="connection-section" id="supabaseConnection">
 
             <h3>Supabase Connection</h3>
 
             <p>
-                Supabase manages customer accounts, profiles, products and orders.
-                Connect your own Supabase project to activate your website's
-                database connection.
+                Supabase manages customer accounts, products and orders.
+                Connect your own Supabase account and choose the project
+                you want Café Customiser to use.
             </p>
 
-            <div class="form-group">
+            <div id="supabaseConnectionStatus" class="field-help">
+                Your Supabase project has not been connected yet.
+            </div>
 
-                <label for="supabaseUrl">Supabase Project URL</label>
+            <button
+                type="button"
+                id="connectSupabaseBtn"
+            >
+                Connect My Supabase Account
+            </button>
 
-                <input
-                    type="url"
-                    id="supabaseUrl"
-                    placeholder="https://your-project.supabase.co"
-                    autocomplete="url"
+            <div id="supabaseProjectSelection" hidden>
+
+                <div class="form-group">
+
+                    <label for="supabaseProjectSelect">
+                        Choose Your Supabase Project
+                    </label>
+
+                    <select id="supabaseProjectSelect">
+                        <option value="">Select a project</option>
+                    </select>
+
+                </div>
+
+                <button
+                    type="button"
+                    id="selectSupabaseProjectBtn"
                 >
+                    Use This Project
+                </button>
 
             </div>
 
-
-            <div class="form-group">
-
-                <label for="supabasePublishableKey">
-                    Supabase Publishable Key
-                </label>
-
-                <input
-                    type="text"
-                    id="supabasePublishableKey"
-                    placeholder="Paste your Supabase publishable key"
-                    autocomplete="off"
-                >
-
-            </div>
-
-
-            <!-- NEW SECRET KEY INPUT -->
-
-            <div class="form-group">
-
-                <label for="supabaseSecretKey">
-                    Supabase Secret Key
-                </label>
-
-                <input
-                    type="password"
-                    id="supabaseSecretKey"
-                    placeholder="Enter your Supabase Secret Key"
-                    autocomplete="new-password"
-                    spellcheck="false"
-                >
-
-                <p class="field-help">
-                    This key is required to securely connect your Supabase project.
-                    It will be sent to our secure server for encrypted storage.
-                    It will not be saved in your browser or exposed to your customers.
-                </p>
-
-            </div>
-
-
-            <p class="field-help">
-                Find these details in your Supabase project under Project Settings
-                and API Keys. Use your Publishable Key and Secret Key.
-                Never enter your personal account password.
-            </p>
+            <p
+                id="supabaseOAuthMessage"
+                role="status"
+                aria-live="polite"
+            ></p>
 
             <a
                 href="https://supabase.com/dashboard"
@@ -759,7 +771,7 @@
         <div class="save-section service-save-section">
 
             <button type="button" id="saveServiceSettingsBtn">
-                Save Service Settings
+                Save EmailJS Settings
             </button>
 
             <p id="serviceSaveMessage"></p>
@@ -772,7 +784,7 @@
 
 
 <footer>
-    <p>Brew & Co. Website Template</p>
+    <p>Café Customiser</p>
 </footer>
 
 
@@ -827,7 +839,8 @@
 
 <!-- CAFÉ SETTINGS JAVASCRIPT -->
 
-<script src="cafe-settings.js?v=17"></script>
+<script src="cafe-settings.js?v=18"></script>
 
 </body>
 </html>
+
