@@ -5,11 +5,7 @@
       "source": "/",
       "destination": "/owner-login.html",
       "permanent": false
-    },
-    {
-      "source": "/index.html",
-      "destination": "/owner-login.html",
-      "permanent": false
     }
   ]
 }
+
