@@ -4,6 +4,10 @@
     {
       "source": "/",
       "destination": "/owner-login.html"
+    },
+    {
+      "source": "/index.html",
+      "destination": "/owner-login.html"
     }
   ]
 }
