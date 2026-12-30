@@ -197,48 +197,470 @@ document.addEventListener("DOMContentLoaded", async () => {
     // 7. SERVICE CONNECTION ELEMENTS
     // ==========================================
 
-    const supabaseUrl = getElement("supabaseUrl");
-    const supabasePublishableKey = getElement("supabasePublishableKey");
+    // Supabase now uses OAuth.
+    // Owners no longer enter their project URL,
+    // Publishable Key or Secret Key manually.
 
-    // This field is deliberately NOT saved in localStorage.
-    const supabaseSecretKey = getElement("supabaseSecretKey");
+    const supabaseConnectionStatus =
+        getElement("supabaseConnectionStatus");
+
+    const connectSupabaseBtn =
+        getElement("connectSupabaseBtn");
+
+    const supabaseProjectSelection =
+        getElement("supabaseProjectSelection");
+
+    const supabaseProjectSelect =
+        getElement("supabaseProjectSelect");
+
+    const selectSupabaseProjectBtn =
+        getElement("selectSupabaseProjectBtn");
+
+    const supabaseOAuthMessage =
+        getElement("supabaseOAuthMessage");
 
     const emailjsPublicKey = getElement("emailjsPublicKey");
     const emailjsServiceId = getElement("emailjsServiceId");
     const emailjsTemplateId = getElement("emailjsTemplateId");
 
-    const saveServiceSettingsBtn = getElement("saveServiceSettingsBtn");
-    const serviceSaveMessage = getElement("serviceSaveMessage");
+    const saveServiceSettingsBtn =
+        getElement("saveServiceSettingsBtn");
 
-    function getServiceSettings() {
-        return {
-            supabaseUrl: getValue("supabaseUrl"),
-            supabasePublishableKey: getValue("supabasePublishableKey"),
-            emailjsPublicKey: getValue("emailjsPublicKey"),
-            emailjsServiceId: getValue("emailjsServiceId"),
-            emailjsTemplateId: getValue("emailjsTemplateId")
-        };
+    const serviceSaveMessage =
+        getElement("serviceSaveMessage");
+
+    let availableSupabaseProjects = [];
+    let selectedSupabaseProject = null;
+
+    // ==========================================
+    // 8. SUPABASE OAUTH HELPERS
+    // ==========================================
+
+    async function getPlatformClient() {
+
+        if (typeof connection.getPlatformSupabase !== "function") {
+            throw new Error(
+                "The platform Supabase connection is unavailable. Please check cafe-connection.js."
+            );
+        }
+
+        return await connection.getPlatformSupabase();
     }
+
+    async function invokeOAuth(action, extra = {}) {
+
+        const platform = await getPlatformClient();
+
+        const { data, error } = await platform.functions.invoke(
+            "supabase-oauth",
+            {
+                body: {
+                    action,
+                    ...extra
+                }
+            }
+        );
+
+        if (error) {
+
+            let message =
+                error.message || "The Supabase connection request failed.";
+
+            if (
+                error.context &&
+                typeof error.context.json === "function"
+            ) {
+                try {
+                    const details = await error.context.json();
+
+                    message =
+                        details.error ||
+                        details.message ||
+                        message;
+
+                } catch (readError) {
+                    console.warn("Could not read OAuth error details.");
+                }
+            }
+
+            throw new Error(message);
+        }
+
+        if (!data) {
+            throw new Error("Supabase returned an empty response.");
+        }
+
+        if (data.error) {
+            throw new Error(data.error);
+        }
+
+        return data;
+    }
+
+    function setSupabaseStatus(message, color = "#477A45") {
+
+        if (!supabaseConnectionStatus) return;
+
+        supabaseConnectionStatus.textContent = message;
+        supabaseConnectionStatus.style.color = color;
+    }
+
+    function setSupabaseMessage(message, color = "#477A45") {
+        showMessage(supabaseOAuthMessage, message, color);
+    }
+
+    // ==========================================
+    // 9. CONNECT SUPABASE ACCOUNT
+    // ==========================================
+
+    async function connectSupabaseAccount() {
+
+        if (connectSupabaseBtn) {
+            connectSupabaseBtn.disabled = true;
+            connectSupabaseBtn.textContent = "Connecting...";
+        }
+
+        setSupabaseMessage("Opening Supabase authorization...");
+
+        try {
+
+            const result = await invokeOAuth("start");
+
+            if (!result.authorization_url) {
+                throw new Error(
+                    "Supabase did not return an authorization URL."
+                );
+            }
+
+            // Send the owner to Supabase to authorize Café Customiser.
+            window.location.href = result.authorization_url;
+
+        } catch (error) {
+
+            console.error("Supabase OAuth start failed:", error);
+
+            setSupabaseMessage(
+                error.message || "Could not start Supabase authorization.",
+                "#B13D32"
+            );
+
+            if (connectSupabaseBtn) {
+                connectSupabaseBtn.disabled = false;
+                connectSupabaseBtn.textContent =
+                    "Connect My Supabase Account";
+            }
+        }
+    }
+
+    if (connectSupabaseBtn) {
+        connectSupabaseBtn.addEventListener(
+            "click",
+            connectSupabaseAccount
+        );
+    }
+
+    // ==========================================
+    // 10. LOAD AVAILABLE SUPABASE PROJECTS
+    // ==========================================
+
+    async function loadSupabaseProjects() {
+
+        if (!supabaseProjectSelect) return;
+
+        setSupabaseMessage("Retrieving your Supabase projects...");
+
+        try {
+
+            const result = await invokeOAuth("list_projects");
+
+            availableSupabaseProjects =
+                Array.isArray(result.projects)
+                    ? result.projects
+                    : [];
+
+            selectedSupabaseProject =
+                result.selected_project || null;
+
+            supabaseProjectSelect.innerHTML = "";
+
+            const placeholder = document.createElement("option");
+
+            placeholder.value = "";
+            placeholder.textContent = "Select a project";
+
+            supabaseProjectSelect.appendChild(placeholder);
+
+            availableSupabaseProjects.forEach(project => {
+
+                const option = document.createElement("option");
+
+                option.value = project.ref;
+
+                option.textContent =
+                    `${project.name || "Unnamed project"} (${project.ref})`;
+
+                supabaseProjectSelect.appendChild(option);
+            });
+
+            if (selectedSupabaseProject?.ref) {
+
+                supabaseProjectSelect.value =
+                    selectedSupabaseProject.ref;
+
+                setSupabaseStatus(
+                    "Connected project: " +
+                    (
+                        selectedSupabaseProject.name ||
+                        selectedSupabaseProject.ref
+                    )
+                );
+
+            } else {
+
+                setSupabaseStatus(
+                    "Your Supabase account is connected. Choose a project."
+                );
+            }
+
+            if (supabaseProjectSelection) {
+                supabaseProjectSelection.hidden = false;
+            }
+
+            if (availableSupabaseProjects.length === 0) {
+
+                setSupabaseMessage(
+                    "No projects were found in your Supabase account. Check that you have a project available.",
+                    "#B13D32"
+                );
+
+            } else {
+
+                setSupabaseMessage(
+                    "Choose the Supabase project you want Café Customiser to use."
+                );
+            }
+
+        } catch (error) {
+
+            console.error("Could not load Supabase projects:", error);
+
+            setSupabaseMessage(
+                error.message || "Could not retrieve your Supabase projects.",
+                "#B13D32"
+            );
+        }
+    }
+
+    // ==========================================
+    // 11. SELECT SUPABASE PROJECT
+    // ==========================================
+
+    async function selectSupabaseProject() {
+
+        const projectRef = supabaseProjectSelect?.value;
+
+        if (!projectRef) {
+
+            setSupabaseMessage(
+                "Please select a Supabase project first.",
+                "#B13D32"
+            );
+
+            return;
+        }
+
+        if (selectSupabaseProjectBtn) {
+            selectSupabaseProjectBtn.disabled = true;
+            selectSupabaseProjectBtn.textContent = "Saving...";
+        }
+
+        try {
+
+            const result = await invokeOAuth(
+                "select_project",
+                {
+                    project_ref: projectRef
+                }
+            );
+
+            selectedSupabaseProject =
+                result.selected_project ||
+                availableSupabaseProjects.find(
+                    project => project.ref === projectRef
+                );
+
+            const projectName =
+                selectedSupabaseProject?.name || projectRef;
+
+            setSupabaseStatus(
+                "Selected Supabase project: " + projectName
+            );
+
+            setSupabaseMessage(
+                "Your Supabase project selection has been saved."
+            );
+
+        } catch (error) {
+
+            console.error("Supabase project selection failed:", error);
+
+            setSupabaseMessage(
+                error.message || "Could not save your project selection.",
+                "#B13D32"
+            );
+
+        } finally {
+
+            if (selectSupabaseProjectBtn) {
+                selectSupabaseProjectBtn.disabled = false;
+                selectSupabaseProjectBtn.textContent = "Use This Project";
+            }
+        }
+    }
+
+    if (selectSupabaseProjectBtn) {
+        selectSupabaseProjectBtn.addEventListener(
+            "click",
+            selectSupabaseProject
+        );
+    }
+
+    // ==========================================
+    // 12. HANDLE SUPABASE OAUTH RETURN
+    // ==========================================
+
+    async function checkSupabaseOAuthReturn() {
+
+        const params = new URLSearchParams(window.location.search);
+
+        const connected = params.get("supabase_connected");
+        const error = params.get("error");
+
+        if (error) {
+
+            setSupabaseMessage(
+                "Supabase authorization failed: " + error,
+                "#B13D32"
+            );
+
+            return;
+        }
+
+        if (connected === "1") {
+
+            setSupabaseMessage(
+                "Your Supabase account has been authorized."
+            );
+
+            await loadSupabaseProjects();
+
+            // Remove the callback parameter from the browser URL.
+            params.delete("supabase_connected");
+
+            const cleanUrl =
+                window.location.pathname +
+                (
+                    params.toString()
+                        ? "?" + params.toString()
+                        : ""
+                );
+
+            window.history.replaceState({}, "", cleanUrl);
+
+            return;
+        }
+
+        // Check whether an account was already connected.
+        await loadSupabaseProjects();
+    }
+
+    // ==========================================
+    // 13. EMAILJS SERVICE SETTINGS
+    // ==========================================
 
     function restoreServiceSettings() {
 
         const serviceDraft = readServiceDraft();
 
-        setValue("supabaseUrl", serviceDraft.supabaseUrl);
-        setValue("supabasePublishableKey", serviceDraft.supabasePublishableKey);
+        setValue(
+            "emailjsPublicKey",
+            serviceDraft.emailjsPublicKey
+        );
 
-        setValue("emailjsPublicKey", serviceDraft.emailjsPublicKey);
-        setValue("emailjsServiceId", serviceDraft.emailjsServiceId);
-        setValue("emailjsTemplateId", serviceDraft.emailjsTemplateId);
+        setValue(
+            "emailjsServiceId",
+            serviceDraft.emailjsServiceId
+        );
 
-        // Never restore a Secret Key from browser storage.
-        if (supabaseSecretKey) {
-            supabaseSecretKey.value = "";
-        }
+        setValue(
+            "emailjsTemplateId",
+            serviceDraft.emailjsTemplateId
+        );
     }
 
     // ==========================================
-    // 8. HOMEPAGE CONTENT
+    // 14. SAVE EMAILJS SETTINGS
+    // ==========================================
+
+    if (saveServiceSettingsBtn) {
+
+        saveServiceSettingsBtn.addEventListener("click", () => {
+
+            const publicKey = getValue("emailjsPublicKey");
+            const serviceId = getValue("emailjsServiceId");
+            const templateId = getValue("emailjsTemplateId");
+
+            const hasAnyEmailDetails =
+                publicKey || serviceId || templateId;
+
+            if (hasAnyEmailDetails) {
+
+                if (!publicKey || !serviceId || !templateId) {
+
+                    showMessage(
+                        serviceSaveMessage,
+                        "Please complete all three EmailJS fields.",
+                        "#B13D32"
+                    );
+
+                    return;
+                }
+            }
+
+            const previousSettings = readServiceDraft();
+
+            const serviceSettings = {
+                ...previousSettings,
+                emailjsPublicKey: publicKey,
+                emailjsServiceId: serviceId,
+                emailjsTemplateId: templateId
+            };
+
+            try {
+
+                saveServiceDraft(serviceSettings);
+
+                showMessage(
+                    serviceSaveMessage,
+                    "Your EmailJS settings have been saved successfully.",
+                    "#477A45"
+                );
+
+            } catch (error) {
+
+                console.error("EmailJS settings save failed:", error);
+
+                showMessage(
+                    serviceSaveMessage,
+                    "Your EmailJS settings could not be saved.",
+                    "#B13D32"
+                );
+            }
+        });
+    }
+
+    // ==========================================
+    // 15. HOMEPAGE CONTENT
     // ==========================================
 
     const homepageFields = [
@@ -266,7 +688,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 9. IMAGE FILE READER
+    // 16. IMAGE FILE READER
     // ==========================================
 
     function handleImageUpload(input, callback, maxSize, errorMessage) {
@@ -306,7 +728,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 10. HERO IMAGE
+    // 17. HERO IMAGE
     // ==========================================
 
     const heroImage = getElement("heroImage");
@@ -339,7 +761,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     );
 
     // ==========================================
-    // 11. RESTORE BUSINESS INFORMATION
+    // 18. RESTORE BUSINESS INFORMATION
     // ==========================================
 
     setValue("businessName", settings.businessName);
@@ -354,7 +776,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     setValue("deliveryFee", settings.deliveryFee ?? "");
 
     // ==========================================
-    // 12. BUSINESS LOGO
+    // 19. BUSINESS LOGO
     // ==========================================
 
     function displayLogo(image) {
@@ -393,7 +815,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     );
 
     // ==========================================
-    // 13. SAVE MAIN WEBSITE SETTINGS
+    // 20. SAVE MAIN WEBSITE SETTINGS
     // ==========================================
 
     if (saveSettingsBtn) {
@@ -514,245 +936,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
     }
 
-    // 
     // ==========================================
-    // 14. SAVE SERVICE SETTINGS
-    // ==========================================
-
-    if (saveServiceSettingsBtn) {
-
-        saveServiceSettingsBtn.addEventListener("click", async () => {
-
-            showMessage(serviceSaveMessage, "");
-
-            const serviceSettings = getServiceSettings();
-            const previousSettings = readServiceDraft();
-
-            const secretKey = supabaseSecretKey
-                ? supabaseSecretKey.value.trim()
-                : "";
-
-            const hasUrl = Boolean(serviceSettings.supabaseUrl);
-            const hasPublishableKey = Boolean(
-                serviceSettings.supabasePublishableKey
-            );
-
-            const hasEmailPublicKey = Boolean(
-                serviceSettings.emailjsPublicKey
-            );
-
-            const hasEmailServiceId = Boolean(
-                serviceSettings.emailjsServiceId
-            );
-
-            const hasEmailTemplateId = Boolean(
-                serviceSettings.emailjsTemplateId
-            );
-
-            const hasEmailDetails =
-                hasEmailPublicKey ||
-                hasEmailServiceId ||
-                hasEmailTemplateId;
-
-            const hasAnyInput =
-                hasUrl ||
-                hasPublishableKey ||
-                secretKey ||
-                hasEmailDetails;
-
-            if (!hasAnyInput && !Object.keys(previousSettings).length) {
-                showMessage(
-                    serviceSaveMessage,
-                    "Please enter your Supabase or EmailJS connection details.",
-                    "#B13D32"
-                );
-                return;
-            }
-
-            if (hasUrl !== hasPublishableKey) {
-                showMessage(
-                    serviceSaveMessage,
-                    "Please enter both your Supabase Project URL and Publishable Key.",
-                    "#B13D32"
-                );
-                return;
-            }
-
-            if (hasUrl) {
-                try {
-                    const parsedUrl = new URL(serviceSettings.supabaseUrl);
-
-                    if (
-                        parsedUrl.protocol !== "https:" ||
-                        !parsedUrl.hostname.endsWith(".supabase.co")
-                    ) {
-                        throw new Error("Invalid URL");
-                    }
-                } catch (error) {
-                    showMessage(
-                        serviceSaveMessage,
-                        "Please enter a valid Supabase Project URL.",
-                        "#B13D32"
-                    );
-                    return;
-                }
-            }
-
-            const emailFieldsCount = [
-                hasEmailPublicKey,
-                hasEmailServiceId,
-                hasEmailTemplateId
-            ].filter(Boolean).length;
-
-            if (emailFieldsCount > 0 && emailFieldsCount < 3) {
-                showMessage(
-                    serviceSaveMessage,
-                    "Please complete all three EmailJS fields.",
-                    "#B13D32"
-                );
-                return;
-            }
-
-            const previousUrl = previousSettings.supabaseUrl || "";
-            const previousKey =
-                previousSettings.supabasePublishableKey || "";
-
-            const connectionChanged =
-                serviceSettings.supabaseUrl !== previousUrl ||
-                serviceSettings.supabasePublishableKey !== previousKey;
-
-            const wantsSupabaseConnection =
-                hasUrl || hasPublishableKey || Boolean(secretKey);
-
-            if (wantsSupabaseConnection && (!hasUrl || !hasPublishableKey)) {
-                showMessage(
-                    serviceSaveMessage,
-                    "Enter your Supabase Project URL and Publishable Key.",
-                    "#B13D32"
-                );
-                return;
-            }
-
-            if (
-                wantsSupabaseConnection &&
-                (connectionChanged || secretKey) &&
-                !secretKey
-            ) {
-                showMessage(
-                    serviceSaveMessage,
-                    "Enter your Supabase Secret Key to connect or update this project.",
-                    "#B13D32"
-                );
-                return;
-            }
-
-            if (secretKey && typeof connection.connectBuyerProject !== "function") {
-                showMessage(
-                    serviceSaveMessage,
-                    "Your connection system needs updating before a project can be connected.",
-                    "#B13D32"
-                );
-                return;
-            }
-
-            // Preserve existing Supabase details when the owner
-            // is only updating EmailJS settings.
-            const safeSettings = {
-                supabaseUrl: hasUrl
-                    ? serviceSettings.supabaseUrl
-                    : previousUrl,
-
-                supabasePublishableKey: hasPublishableKey
-                    ? serviceSettings.supabasePublishableKey
-                    : previousKey,
-
-                emailjsPublicKey: serviceSettings.emailjsPublicKey,
-                emailjsServiceId: serviceSettings.emailjsServiceId,
-                emailjsTemplateId: serviceSettings.emailjsTemplateId
-            };
-
-            const originalText = saveServiceSettingsBtn.textContent;
-
-            saveServiceSettingsBtn.disabled = true;
-            saveServiceSettingsBtn.textContent = "Saving...";
-
-            try {
-
-                // CONNECT OR UPDATE THE BUYER PROJECT
-                if (secretKey) {
-
-                    const currentUser = await connection.getCurrentUser();
-
-                    if (!currentUser) {
-                        throw new Error(
-                            "Please log in to your Café Customiser owner account first."
-                        );
-                    }
-
-                    const result = await connection.connectBuyerProject({
-                        supabaseUrl: safeSettings.supabaseUrl,
-                        supabasePublishableKey:
-                            safeSettings.supabasePublishableKey,
-                        supabaseSecretKey: secretKey
-                    });
-
-                    if (!result || result.success !== true) {
-                        throw new Error(
-                            result?.message ||
-                            "Your Supabase project could not be connected."
-                        );
-                    }
-                }
-
-                // SAVE ONLY NON-SECRET INFORMATION
-                saveServiceDraft(safeSettings);
-
-                if (supabaseSecretKey) {
-                    supabaseSecretKey.value = "";
-                }
-
-                if (secretKey) {
-                    showMessage(
-                        serviceSaveMessage,
-                        "Supabase project connected successfully. Your Secret Key was not saved in this browser.",
-                        "#477A45"
-                    );
-                } else if (hasEmailDetails) {
-                    showMessage(
-                        serviceSaveMessage,
-                        "Your EmailJS settings have been saved successfully.",
-                        "#477A45"
-                    );
-                } else {
-                    showMessage(
-                        serviceSaveMessage,
-                        "Your saved connection settings have been preserved.",
-                        "#477A45"
-                    );
-                }
-
-            } catch (error) {
-
-                console.error("Service settings save failed:", error);
-
-                showMessage(
-                    serviceSaveMessage,
-                    error.message ||
-                    "Your connection details could not be saved.",
-                    "#B13D32"
-                );
-
-            } finally {
-
-                saveServiceSettingsBtn.disabled = false;
-                saveServiceSettingsBtn.textContent = originalText;
-            }
-        });
-    }
-
-
-    // ==========================================
-    // 15. PRODUCT MANAGER ELEMENTS
+    // 21. PRODUCT MANAGER ELEMENTS
     // ==========================================
 
     const addProductBtn = getElement("addProductBtn");
@@ -784,7 +969,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const addGroupButton = getElement("addCustomisationGroupBtn");
 
     // ==========================================
-    // 16. PRICING TYPE DISPLAY
+    // 22. PRICING TYPE DISPLAY
     // ==========================================
 
     function updatePricingDisplay() {
@@ -807,7 +992,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     updatePricingDisplay();
 
     // ==========================================
-    // 17. CUSTOMISATION BUILDER STYLES
+    // 23. CUSTOMISATION BUILDER STYLES
     // ==========================================
 
     const customisationStyles = document.createElement("style");
@@ -966,7 +1151,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.head.appendChild(customisationStyles);
 
     // ==========================================
-    // 18. CREATE CUSTOMISATION OPTION
+    // 24. CREATE CUSTOMISATION OPTION
     // ==========================================
 
     function createCustomisationOption(option = {}) {
@@ -1045,7 +1230,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 19. CREATE CUSTOMISATION GROUP
+    // 25. CREATE CUSTOMISATION GROUP
     // ==========================================
 
     function createCustomisationGroup(group = {}) {
@@ -1111,7 +1296,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 20. ADD CUSTOMISATION GROUP
+    // 26. ADD CUSTOMISATION GROUP
     // ==========================================
 
     if (addGroupButton && customisationGroupsContainer) {
@@ -1124,7 +1309,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 21. READ CUSTOMISATION GROUPS
+    // 27. READ CUSTOMISATION GROUPS
     // ==========================================
 
     function getCustomisationGroups() {
@@ -1229,7 +1414,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 22. PRODUCT IMAGE UPLOAD
+    // 28. PRODUCT IMAGE UPLOAD
     // ==========================================
 
     handleImageUpload(
@@ -1248,7 +1433,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     );
 
     // ==========================================
-    // 23. RESET PRODUCT FORM
+    // 29. RESET PRODUCT FORM
     // ==========================================
 
     function resetProductForm() {
@@ -1293,7 +1478,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 24. OPEN PRODUCT FORM
+    // 30. OPEN PRODUCT FORM
     // ==========================================
 
     if (addProductBtn && productForm) {
@@ -1314,7 +1499,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 25. CLOSE PRODUCT FORM
+    // 31. CLOSE PRODUCT FORM
     // ==========================================
 
     if (cancelProductBtn && productForm) {
@@ -1327,7 +1512,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 26. PRODUCT PRICE DISPLAY
+    // 32. PRODUCT PRICE DISPLAY
     // ==========================================
 
     function getProductPriceDescription(product) {
@@ -1367,7 +1552,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 27. RENDER PRODUCTS
+    // 33. RENDER PRODUCTS
     // ==========================================
 
     function renderProducts() {
@@ -1454,7 +1639,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 28. GET EXISTING PRODUCT PRICE TYPE
+    // 34. GET EXISTING PRODUCT PRICE TYPE
     // ==========================================
 
     function getSavedPricingType(product) {
@@ -1475,7 +1660,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 29. SAVE NEW OR EDITED PRODUCT
+    // 35. SAVE NEW OR EDITED PRODUCT
     // ==========================================
 
     if (saveProductBtn) {
@@ -1640,7 +1825,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 30. EDIT PRODUCT
+    // 36. EDIT PRODUCT
     // ==========================================
 
     function editProduct(id) {
@@ -1719,7 +1904,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 31. DELETE PRODUCT
+    // 37. DELETE PRODUCT
     // ==========================================
 
     async function deleteProduct(id) {
@@ -1770,7 +1955,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 32. FINISH LOADING THE SETTINGS PAGE
+    // 38. FINISH LOADING THE SETTINGS PAGE
     // ==========================================
 
     restoreRewardsSettings();
@@ -1778,5 +1963,37 @@ document.addEventListener("DOMContentLoaded", async () => {
     restoreHomepageFields();
 
     renderProducts();
+
+    // Check existing OAuth authorization and load projects.
+    // This happens after the owner page has loaded.
+
+    if (
+        connectSupabaseBtn ||
+        supabaseProjectSelection ||
+        supabaseConnectionStatus
+    ) {
+
+        try {
+
+            await checkSupabaseOAuthReturn();
+
+        } catch (error) {
+
+            console.error(
+                "Could not check the Supabase OAuth connection:",
+                error
+            );
+
+            setSupabaseStatus(
+                "Your Supabase connection could not be checked.",
+                "#B13D32"
+            );
+
+            setSupabaseMessage(
+                error.message || "Please try connecting your Supabase account again.",
+                "#B13D32"
+            );
+        }
+    }
 
 });
