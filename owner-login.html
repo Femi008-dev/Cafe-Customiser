@@ -199,31 +199,81 @@
     </main>
 
     <script>
-        document.addEventListener("DOMContentLoaded", function () {
+        document.addEventListener("DOMContentLoaded", async function () {
 
             "use strict";
 
-            const form =
-                document.getElementById("ownerLoginForm");
+            const form = document.getElementById("ownerLoginForm");
+            const emailInput = document.getElementById("ownerEmail");
+            const passwordInput = document.getElementById("ownerPassword");
+            const button = document.getElementById("loginButton");
+            const message = document.getElementById("loginMessage");
 
-            const emailInput =
-                document.getElementById("ownerEmail");
-
-            const passwordInput =
-                document.getElementById("ownerPassword");
-
-            const button =
-                document.getElementById("loginButton");
-
-            const message =
-                document.getElementById("loginMessage");
-
+            const connection = window.CafeConnection;
 
             function showMessage(text, color) {
                 message.textContent = text;
                 message.style.color = color;
             }
 
+            function setLoading(loading) {
+                button.disabled = loading;
+                button.textContent = loading ? "Signing in..." : "Sign In";
+            }
+
+            if (!connection) {
+                showMessage(
+                    "The connection system could not load. Please refresh the page.",
+                    "#b42318"
+                );
+                return;
+            }
+
+            try {
+
+                // Initialize Café Customiser platform authentication.
+                await connection.initialize();
+
+                // Process the email confirmation return.
+                const params = new URLSearchParams(window.location.search);
+
+                if (params.get("confirmed") === "1") {
+
+                    const client = await connection.getSupabase();
+
+                    const { data, error } = await client.auth.getSession();
+
+                    if (error) throw error;
+
+                    if (data.session) {
+                        showMessage(
+                            "Your email has been confirmed successfully! You can now sign in.",
+                            "#39734b"
+                        );
+                    } else {
+                        showMessage(
+                            "Please sign in with the email and password you used to create your account.",
+                            "#39734b"
+                        );
+                    }
+
+                    window.history.replaceState(
+                        {},
+                        document.title,
+                        window.location.pathname
+                    );
+                }
+
+            } catch (error) {
+
+                console.error("Owner login initialization error:", error);
+
+                showMessage(
+                    error.message || "Unable to initialize owner login.",
+                    "#b42318"
+                );
+
+            }
 
             form.addEventListener("submit", async function (event) {
 
@@ -232,33 +282,20 @@
                 const email = emailInput.value.trim();
                 const password = passwordInput.value;
 
-                if (!window.CafeConnection) {
+                if (!email || !password) {
                     showMessage(
-                        "The connection system could not load. Please refresh the page.",
+                        "Please enter your email and password.",
                         "#b42318"
                     );
                     return;
                 }
 
-                if (!window.CafeConnection.isPublicMode()) {
-                    showMessage(
-                        "Owner login will become available after the public connection is configured.",
-                        "#9b542c"
-                    );
-                    return;
-                }
-
-                button.disabled = true;
-                button.textContent = "Signing in...";
+                setLoading(true);
 
                 try {
 
-                    const connection = window.CafeConnection;
-
-                    const result = await connection.signIn(
-                        email,
-                        password
-                    );
+                    // Always authenticate against platform Supabase.
+                    const result = await connection.signIn(email, password);
 
                     if (result.error) {
                         throw result.error;
@@ -267,11 +304,10 @@
                     const isOwner = await connection.isOwner();
 
                     if (!isOwner) {
-
                         await connection.signOut();
 
                         throw new Error(
-                            "This account is not registered as the business owner. Customer accounts cannot access the owner dashboard."
+                            "This account is not authorised to access the owner dashboard."
                         );
                     }
 
@@ -285,15 +321,8 @@
                     const businessName =
                         user?.user_metadata?.business_name || "";
 
-                    localStorage.setItem(
-                        "ownerName",
-                        ownerName
-                    );
-
-                    localStorage.setItem(
-                        "ownerBusinessName",
-                        businessName
-                    );
+                    localStorage.setItem("ownerName", ownerName);
+                    localStorage.setItem("ownerBusinessName", businessName);
 
                     showMessage(
                         "Login successful. Opening your dashboard...",
@@ -307,13 +336,11 @@
                     console.error("Owner login error:", error);
 
                     showMessage(
-                        error.message ||
-                        "Unable to sign in. Please try again.",
+                        error.message || "Unable to sign in. Please try again.",
                         "#b42318"
                     );
 
-                    button.disabled = false;
-                    button.textContent = "Sign In";
+                    setLoading(false);
 
                 }
 
