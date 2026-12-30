@@ -110,6 +110,7 @@
             line-height: 1.7;
             text-align: center;
             margin-top: 17px;
+            overflow-wrap: anywhere;
         }
 
         .links {
@@ -214,7 +215,12 @@
                 Create Owner Account
             </button>
 
-            <p id="signupMessage" class="message" role="status"></p>
+            <p
+                id="signupMessage"
+                class="message"
+                role="status"
+                aria-live="polite"
+            ></p>
 
         </form>
 
@@ -252,22 +258,30 @@
                     : "Create Owner Account";
             }
 
-            if (!connection || typeof connection.getSupabase !== "function") {
+            if (!connection ||
+                typeof connection.getSupabase !== "function") {
+
                 showMessage(
-                    "The platform connection could not load. Please refresh.",
+                    "The platform connection could not load. Please refresh the page.",
                     "#b42318"
                 );
+
                 return;
             }
 
             try {
+
                 await connection.initialize();
+
             } catch (error) {
+
                 console.error("Platform initialization error:", error);
+
                 showMessage(
-                    "Unable to connect to Café Customiser. Please refresh.",
+                    "Unable to connect to Café Customiser. Please refresh and try again.",
                     "#b42318"
                 );
+
                 return;
             }
 
@@ -293,31 +307,40 @@
                 if (!name || !businessName || !email ||
                     !password || !confirmation) {
 
-                    showMessage("Please complete every field.", "#b42318");
+                    showMessage(
+                        "Please complete every field.",
+                        "#b42318"
+                    );
+
                     return;
                 }
 
                 if (password.length < 8) {
+
                     showMessage(
                         "Your password must contain at least 8 characters.",
                         "#b42318"
                     );
+
                     return;
                 }
 
                 if (password !== confirmation) {
+
                     showMessage(
                         "Your passwords do not match.",
                         "#b42318"
                     );
+
                     return;
                 }
 
                 setLoading(true);
+                showMessage("Creating your owner account...", "#967b68");
 
                 try {
 
-                    // Always use Café Customiser's platform Supabase.
+                    // Café Customiser platform authentication.
                     const client = await connection.getSupabase();
 
                     if (!client) {
@@ -326,9 +349,9 @@
                         );
                     }
 
+                    // Always redirect to the deployed website.
                     const redirectUrl =
-                        window.location.origin +
-                        "/owner-login.html?confirmed=1";
+                        "https://cafe-customiser.vercel.app/owner-login.html?confirmed=1";
 
                     const { data, error } = await client.auth.signUp({
 
@@ -337,6 +360,7 @@
                         password: password,
 
                         options: {
+
                             emailRedirectTo: redirectUrl,
 
                             data: {
@@ -344,26 +368,36 @@
                                 business_name: businessName,
                                 account_type: "business_owner"
                             }
+
                         }
 
                     });
 
-                    if (error) throw error;
+                    if (error) {
+                        throw error;
+                    }
 
                     if (data.session) {
 
                         showMessage(
-                            "Your account has been created. Opening owner dashboard...",
+                            "Your account has been created successfully. Opening your dashboard...",
                             "#39734b"
                         );
 
-                        window.location.href = "owner-dashboard.html";
+                        window.location.replace("owner-dashboard.html");
                         return;
+                    }
 
+                    if (data.user && data.user.identities &&
+                        data.user.identities.length === 0) {
+
+                        throw new Error(
+                            "An account with this email may already exist. Please sign in instead."
+                        );
                     }
 
                     showMessage(
-                        "Your account has been created! Please check your email and click the confirmation link. You will return to the Owner Login page to sign in.",
+                        "Your owner account has been created! Please check your email inbox (and spam folder) and click the confirmation link. You will be taken to the Owner Login page after confirming your email.",
                         "#39734b"
                     );
 
