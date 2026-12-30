@@ -685,3 +685,161 @@ a:focus-visible {
     font-size: 13px;
     text-align: center;
 }
+
+
+/* =========================================
+   SUPABASE CONNECTION
+========================================= */
+
+#supabaseConnection {
+    margin-top: 25px;
+    padding: 24px;
+    background: #fffdf9;
+    border: 1px solid #e5d6c7;
+    border-radius: 14px;
+}
+
+#supabaseConnection h3 {
+    color: #493126;
+    font-size: 19px;
+    margin-bottom: 10px;
+}
+
+#supabaseConnection > p {
+    color: #8b7566;
+    font-size: 14px;
+    line-height: 1.7;
+    margin-bottom: 16px;
+}
+
+#supabaseConnectionStatus {
+    display: block;
+    padding: 13px 15px;
+    margin: 16px 0;
+    background: #F5EFE5;
+    border: 1px solid #e5d6c7;
+    border-radius: 9px;
+    color: #80543B;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+/* Connect button */
+
+#supabaseConnection #connectSupabaseBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 49px;
+    padding: 14px 20px;
+    margin-top: 8px;
+    background: #713D25;
+    color: #ffffff;
+    border: none;
+    border-radius: 9px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+#supabaseConnection #connectSupabaseBtn:hover {
+    background: #80543B;
+    transform: translateY(-1px);
+}
+
+#supabaseConnection #connectSupabaseBtn:active {
+    transform: translateY(0);
+}
+
+#supabaseConnection #connectSupabaseBtn:focus-visible {
+    outline: 3px solid rgba(128, 84, 59, 0.25);
+    outline-offset: 3px;
+}
+
+#supabaseConnection #connectSupabaseBtn:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Project selection */
+
+#supabaseProjectSelection {
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px solid #e5d6c7;
+}
+
+#supabaseProjectSelection label {
+    display: block;
+    margin-bottom: 9px;
+    color: #493126;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+#supabaseProjectSelect {
+    width: 100%;
+    min-height: 46px;
+    padding: 12px;
+    background: #ffffff;
+    border: 1px solid #dfd0c1;
+    border-radius: 8px;
+    color: #493126;
+    font-family: inherit;
+    font-size: 14px;
+}
+
+#supabaseConnection #selectSupabaseProjectBtn {
+    width: 100%;
+    min-height: 46px;
+    margin-top: 13px;
+    padding: 13px 18px;
+    background: #80543B;
+    color: white;
+    border: none;
+    border-radius: 9px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#supabaseConnection #selectSupabaseProjectBtn:hover {
+    background: #713D25;
+}
+
+#supabaseOAuthMessage {
+    margin-top: 14px;
+    font-size: 13px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+#supabaseConnection > a {
+    display: inline-block;
+    margin-top: 16px;
+    color: #713D25;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+#supabaseConnection > a:hover {
+    text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+    #supabaseConnection {
+        padding: 19px;
+    }
+
+    #supabaseConnection h3 {
+        font-size: 17px;
+    }
+}
+
+
