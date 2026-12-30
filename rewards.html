@@ -1,0 +1,197 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>My Rewards | My Business</title>
+
+    <link rel="stylesheet" href="rewards.css">
+
+    <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&display=swap"
+        rel="stylesheet">
+
+    <script src="cafe-config.js"></script>
+    <script src="cafe-connection.js"></script>
+    <script src="rewards.js" defer></script>
+</head>
+
+<body>
+
+    <!-- Header -->
+    <header class="rewards-header">
+        <a href="profile.html" class="back-link">
+            <i class="fa-solid fa-arrow-left"></i>
+        </a>
+
+        <h2 id="siteBusinessName">My Business</h2>
+    </header>
+
+    <!-- Main Content -->
+    <main class="rewards-page">
+
+        <!-- Heading -->
+        <section class="rewards-heading">
+            <p class="small-heading">A LITTLE SOMETHING FOR YOU</p>
+
+            <h1>My Rewards</h1>
+
+            <p>Enjoy something special as you support our business.</p>
+        </section>
+
+        <!-- Rewards Card -->
+        <section class="reward-card">
+
+            <div class="reward-card-top">
+                <div>
+                    <p class="card-label">YOUR LOYALTY REWARDS</p>
+                    <h2 id="rewardsProgramName">Loyalty Rewards</h2>
+                </div>
+
+                <i class="fa-solid fa-award reward-icon"></i>
+            </div>
+
+            <div class="stamp-progress">
+
+                <div class="progress-info">
+                    <span>Your stamps</span>
+
+                    <strong>
+                        <span id="stampCount">0</span>/<span id="stampTarget">10</span>
+                    </strong>
+                </div>
+
+                <!-- Stamp Slots -->
+                <div class="stamp-grid" id="stampGrid">
+                    <div class="stamp">1</div>
+                    <div class="stamp">2</div>
+                    <div class="stamp">3</div>
+                    <div class="stamp">4</div>
+                    <div class="stamp">5</div>
+                    <div class="stamp">6</div>
+                    <div class="stamp">7</div>
+                    <div class="stamp">8</div>
+                    <div class="stamp">9</div>
+                    <div class="stamp">10</div>
+                </div>
+
+                <p class="progress-message" id="progressMessage">
+                    Place an order and start collecting stamps!
+                </p>
+
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+
+            <p class="reward-note" id="rewardNote">
+                Collect stamps to unlock a special reward!
+            </p>
+
+        </section>
+
+        <!-- Reward Card -->
+        <section class="free-coffee-card">
+
+            <div class="free-coffee-icon">
+                <i class="fa-solid fa-gift"></i>
+            </div>
+
+            <div class="free-coffee-info">
+                <p class="small-heading">YOUR NEXT TREAT</p>
+
+                <h2 id="rewardDisplayName">Your Reward</h2>
+
+                <p id="rewardStatus">
+                    Keep collecting stamps to unlock your reward.
+                </p>
+            </div>
+
+            <button id="redeemRewardBtn" disabled>
+                Redeem Reward
+            </button>
+
+        </section>
+
+        <!-- How It Works -->
+        <section class="how-rewards-work">
+
+            <h2>How it works</h2>
+
+            <div class="reward-step">
+                <span class="step-number">01</span>
+
+                <div>
+                    <h3>Place an order</h3>
+                    <p>Enjoy your favourite products from our business.</p>
+                </div>
+            </div>
+
+            <div class="reward-step">
+                <span class="step-number">02</span>
+
+                <div>
+                    <h3>Collect stamps</h3>
+                    <p>Earn stamps as you complete eligible orders.</p>
+                </div>
+            </div>
+
+            <div class="reward-step">
+                <span class="step-number">03</span>
+
+                <div>
+                    <h3>Enjoy your reward</h3>
+                    <p>Redeem your reward when you have enough stamps.</p>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Rewards History -->
+        <section class="rewards-history">
+
+            <h2>Rewards History</h2>
+
+            <div id="rewardsHistory">
+                <p class="no-rewards">
+                    Your reward activity will appear here.
+                </p>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav">
+
+        <a href="home.html" class="nav-item">
+            <i class="fa-solid fa-house"></i>
+            <span>Home</span>
+        </a>
+
+        <a href="home.html#menu" class="nav-item">
+            <i class="fa-solid fa-utensils"></i>
+            <span>Menu</span>
+        </a>
+
+        <a href="cart.html" class="nav-item">
+            <i class="fa-solid fa-cart-shopping"></i>
+            <span>Cart</span>
+        </a>
+
+        <a href="profile.html" class="nav-item active">
+            <i class="fa-regular fa-user"></i>
+            <span>Profile</span>
+        </a>
+
+    </nav>
+
+</body>
+</html>

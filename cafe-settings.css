@@ -1,0 +1,687 @@
+/* =========================================
+   BREW & CO. CAFÉ CUSTOMISER
+========================================= */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+body {
+    background-color: #F5EFE5;
+    font-family: Arial, Helvetica, sans-serif;
+    color: #493126;
+    padding-bottom: 30px;
+}
+header {
+    background-color: #211812;
+    color: #F5EFE5;
+    text-align: center;
+    padding: 35px 20px;
+}
+header h1 {
+    font-family: 'Lilita One', cursive;
+    font-size: 32px;
+    font-weight: 400;
+    margin-bottom: 10px;
+}
+header p {
+    color: #D2AD91;
+    font-size: 14px;
+    line-height: 1.6;
+}
+.settings-container {
+    width: 90%;
+    max-width: 800px;
+    margin: 35px auto;
+}
+.settings-card {
+    background-color: white;
+    padding: 28px;
+    margin-bottom: 25px;
+    border-radius: 14px;
+    border: 1px solid #E5D7C5;
+    box-shadow: 0 4px 12px rgba(73,49,38,.06);
+}
+.settings-card h2 {
+    font-size: 21px;
+    color: #713D25;
+    margin-bottom: 10px;
+}
+.settings-card > p {
+    font-size: 14px;
+    color: #806B5D;
+    line-height: 1.7;
+    margin-bottom: 22px;
+}
+#heroImagePreview {
+    display: block;
+    width: 100%;
+    max-width: 250px;
+    height: 150px;
+    object-fit: cover;
+    object-position: center;
+    border-radius: 10px;
+    margin-top: 12px;
+}
+/* =========================================
+   GENERAL FORM FIELDS
+========================================= */
+.form-group {
+    margin-bottom: 22px;
+}
+.form-group label {
+    display: block;
+    font-size: 15px;
+    font-weight: bold;
+    color: #493126;
+    margin-bottom: 9px;
+}
+.form-group input:not([type="file"]),
+.form-group select,
+.form-group textarea {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid #D2AD91;
+    border-radius: 8px;
+    background-color: #FFFCF8;
+    color: #493126;
+    font-size: 14px;
+    outline: none;
+    font-family: inherit;
+}
+.form-group textarea {
+    min-height: 100px;
+    resize: vertical;
+}
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+    border-color: #713D25;
+    box-shadow: 0 0 0 2px rgba(113,61,37,.08);
+}
+.field-help {
+    font-size: 13px;
+    color: #806B5D;
+    margin-bottom: 13px;
+    line-height: 1.6;
+}
+/* =========================================
+   CONNECT YOUR SERVICES
+========================================= */
+.connection-section {
+    background-color: #FFFCF8;
+    border: 1px solid #E5D7C5;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 22px;
+}
+.connection-section h3 {
+    color: #713D25;
+    font-size: 18px;
+    margin-bottom: 10px;
+}
+.connection-section > p {
+    font-size: 13px;
+    color: #806B5D;
+    line-height: 1.7;
+    margin-bottom: 18px;
+}
+.connection-section .form-group:last-child {
+    margin-bottom: 0;
+}
+.connection-section input {
+    background-color: white;
+}
+.connection-section a,
+.setup-instructions a {
+    color: #713D25;
+    font-weight: bold;
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+}
+.connection-section a:hover,
+.setup-instructions a:hover {
+    color: #493126;
+}
+/* RESEND SETUP GUIDE */
+.setup-instructions {
+    background-color: #F5EFE5;
+    border: 1px solid #E5D7C5;
+    border-radius: 11px;
+    padding: 20px;
+    margin-top: 20px;
+}
+.setup-instructions h3 {
+    color: #713D25;
+    font-size: 17px;
+    margin-bottom: 13px;
+}
+.setup-instructions p {
+    color: #806B5D;
+    font-size: 13px;
+    line-height: 1.7;
+    margin-bottom: 12px;
+}
+.setup-instructions ol {
+    padding-left: 21px;
+    color: #493126;
+}
+.setup-instructions li {
+    font-size: 13px;
+    line-height: 1.8;
+    margin-bottom: 9px;
+    padding-left: 3px;
+}
+.setup-instructions li:last-child {
+    margin-bottom: 0;
+}
+/* =========================================
+   BUSINESS LOGO
+========================================= */
+.form-group input[type="file"] {
+    width: 100%;
+    padding: 12px;
+    background-color: #FFFCF8;
+    border: 1px dashed #D2AD91;
+    border-radius: 8px;
+    color: #493126;
+}
+#logoPlaceholder {
+    padding: 25px;
+    text-align: center;
+    color: #927B6B;
+    background-color: #F5EFE5;
+    border-radius: 10px;
+    font-size: 13px;
+}
+#logoPreview {
+    max-width: 180px;
+    max-height: 150px;
+    object-fit: contain;
+    margin-top: 15px;
+}
+/* =========================================
+   PRODUCT MANAGER
+========================================= */
+.product-manager-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin: 25px 0;
+    flex-wrap: wrap;
+}
+.product-manager-header h3 {
+    color: #493126;
+    font-size: 20px;
+}
+#addProductBtn,
+#saveProductBtn {
+    background: #713D25;
+    color: white;
+    border: 1px solid #713D25;
+    padding: 12px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: .2s ease;
+}
+#addProductBtn:hover,
+#saveProductBtn:hover {
+    background: #493126;
+}
+#productForm {
+    background: #F5EFE5;
+    padding: 20px;
+    border-radius: 12px;
+    margin-top: 20px;
+}
+#productForm h3 {
+    color: #493126;
+    margin-bottom: 20px;
+}
+.product-form-buttons {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+#cancelProductBtn {
+    background: transparent;
+    color: #713D25;
+    border: 1px solid #713D25;
+    padding: 12px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+#emptyProductsMessage {
+    color: #806D60;
+    font-size: 14px;
+    padding: 15px 0;
+}
+/* =========================================
+   SIZE PRICES
+========================================= */
+.size-price-group {
+    display: grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 12px;
+}
+.size-price-group label {
+    font-size: 13px;
+}
+/* =========================================
+   PRODUCT CUSTOMISATION BUILDER
+========================================= */
+.customisation-builder {
+    background: #FFFCF8;
+    border: 1px solid #E5D7C5;
+    border-radius: 12px;
+    padding: 20px;
+    margin: 25px 0;
+}
+.builder-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.builder-heading h3 {
+    color: #493126;
+    font-size: 19px;
+    margin: 0;
+}
+.optional-label {
+    font-size: 11px;
+    color: #806B5D;
+    background: #F0E3D7;
+    padding: 6px 10px;
+    border-radius: 20px;
+}
+.builder-intro,
+.builder-note {
+    font-size: 13px;
+    line-height: 1.7;
+    color: #806B5D;
+}
+.builder-intro {
+    margin-bottom: 20px;
+}
+.builder-note {
+    margin-top: 15px;
+}
+.customisation-group {
+    background: #F5EFE5;
+    border: 1px solid #E5D7C5;
+    border-radius: 11px;
+    padding: 17px;
+    margin-bottom: 17px;
+}
+.customisation-group-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+.customisation-group-header h4 {
+    color: #713D25;
+    font-size: 16px;
+}
+.remove-group-btn,
+.remove-option-btn {
+    background: transparent;
+    border: 1px solid #D8A6A0;
+    color: #A43E35;
+    border-radius: 7px;
+    padding: 7px 10px;
+    font-size: 12px;
+    cursor: pointer;
+}
+.customisation-group .form-group {
+    margin-bottom: 17px;
+}
+.customisation-group .form-group:last-child {
+    margin-bottom: 0;
+}
+.customisation-group input[type="text"],
+.customisation-group select,
+.customisation-group input[type="number"] {
+    width: 100%;
+    padding: 12px;
+    background: white;
+    border: 1px solid #D2AD91;
+    border-radius: 8px;
+    color: #493126;
+    font-size: 13px;
+    outline: none;
+}
+.customisation-group input:focus,
+.customisation-group select:focus {
+    border-color: #713D25;
+}
+.group-help {
+    color: #806B5D;
+    font-size: 12px;
+    line-height: 1.6;
+    margin-top: 7px;
+}
+.custom-option-row {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) 110px auto auto;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 10px;
+    padding: 11px;
+    background: white;
+    border: 1px solid #E9DED3;
+    border-radius: 9px;
+}
+.custom-option-row input[type="text"],
+.custom-option-row input[type="number"] {
+    min-width: 0;
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #D2AD91;
+    border-radius: 7px;
+    font-size: 13px;
+    background: #FFFCF8;
+    color: #493126;
+}
+.custom-option-price {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.custom-option-price label {
+    font-size: 10px;
+    font-weight: bold;
+    color: #806B5D;
+}
+.free-option {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: #493126;
+    white-space: nowrap;
+}
+.free-option input {
+    accent-color: #713D25;
+}
+.add-option-btn,
+.outline-action-btn {
+    background: transparent;
+    color: #713D25;
+    border: 1px solid #713D25;
+    border-radius: 8px;
+    padding: 11px 15px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: .2s ease;
+}
+.add-option-btn:hover,
+.outline-action-btn:hover {
+    background: #713D25;
+    color: white;
+}
+.outline-action-btn {
+    width: 100%;
+    margin-top: 5px;
+    padding: 13px;
+}
+/* =========================================
+   PRODUCT CARDS
+========================================= */
+.product-item {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    background: #FFFFFF;
+    padding: 14px;
+    border-radius: 12px;
+    margin-bottom: 15px;
+    border: 1px solid #E9DED3;
+    box-shadow: 0 3px 10px rgba(73,49,38,.06);
+    width: 100%;
+    min-width: 0;
+}
+.product-item img {
+    width: 90px;
+    height: 90px;
+    min-width: 90px;
+    object-fit: cover;
+    border-radius: 10px;
+}
+.product-item-details {
+    flex: 1;
+    min-width: 0;
+}
+.product-item-details h4 {
+    font-size: 16px;
+    color: #493126;
+    margin-bottom: 6px;
+    overflow-wrap: anywhere;
+}
+.product-item-details p {
+    margin: 4px 0;
+    color: #806D60;
+    font-size: 13px;
+}
+.product-item-price {
+    font-family: 'Lilita One', cursive;
+    font-size: 19px !important;
+    color: #713D25 !important;
+    margin: 6px 0 !important;
+}
+.product-item button {
+    border: none;
+    padding: 8px 13px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 8px;
+    margin-right: 5px;
+}
+.product-item button:first-of-type {
+    background: #F0E3D7;
+    color: #713D25;
+}
+.product-item button:last-of-type {
+    background: #FCE8E5;
+    color: #B13D32;
+}
+/* =========================================
+   FILE UPLOADS
+========================================= */
+input[type="file"] {
+    width: 100%;
+    padding: 12px;
+    background: #F5EFE5;
+    border: 1px solid #D2AD91;
+    border-radius: 9px;
+    color: #493126;
+    font-family: inherit;
+    font-size: 13px;
+}
+input[type="file"]::file-selector-button {
+    background: #713D25;
+    color: white;
+    border: none;
+    padding: 10px 14px;
+    border-radius: 7px;
+    margin-right: 12px;
+    cursor: pointer;
+}
+#productImagePreview {
+    width: 150px;
+    height: 130px;
+    max-width: 100%;
+    object-fit: cover;
+    border-radius: 10px;
+    margin: 12px 0;
+}
+/* =========================================
+   SAVE SETTINGS
+========================================= */
+.save-section {
+    text-align: center;
+    margin: 30px 0;
+}
+#saveSettingsBtn {
+    width: 100%;
+    padding: 16px;
+    border: none;
+    border-radius: 9px;
+    background: #713D25;
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: .2s ease;
+}
+#saveSettingsBtn:hover {
+    background: #493126;
+}
+#saveMessage {
+    margin-top: 15px;
+    color: #493126;
+    font-size: 14px;
+}
+/* =========================================
+   FOOTER
+========================================= */
+footer {
+    text-align: center;
+    padding: 20px;
+    color: #806B5D;
+    font-size: 13px;
+}
+/* =========================================
+   GENERAL
+========================================= */
+[hidden] {
+    display: none !important;
+}
+button {
+    font-family: inherit;
+}
+button:focus-visible,
+a:focus-visible {
+    outline: 3px solid #80543B;
+    outline-offset: 3px;
+}
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+@media (max-width: 600px) {
+    .settings-container {
+        width: 94%;
+    }
+    .settings-card {
+        padding: 19px;
+    }
+    .connection-section {
+        padding: 15px;
+    }
+    .setup-instructions {
+        padding: 15px;
+    }
+    .size-price-group {
+        grid-template-columns: 1fr;
+    }
+    .custom-option-row {
+        grid-template-columns: minmax(0,1fr) 90px;
+    }
+    .custom-option-row .free-option {
+        grid-column: 1;
+    }
+    .custom-option-row .remove-option-btn {
+        grid-column: 2;
+        grid-row: 2;
+    }
+    .product-item {
+        gap: 10px;
+        padding: 10px;
+    }
+    .product-item img {
+        width: 75px;
+        height: 75px;
+        min-width: 75px;
+    }
+    .product-item-details h4 {
+        font-size: 14px;
+    }
+    .product-item-price {
+        font-size: 17px !important;
+    }
+}
+@media (max-width: 380px) {
+    header h1 {
+        font-size: 25px;
+    }
+    .settings-card {
+        padding: 16px;
+    }
+    .customisation-builder {
+        padding: 15px;
+    }
+    .customisation-group {
+        padding: 13px;
+    }
+    .builder-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+    .product-manager-header h3 {
+        font-size: 18px;
+    }
+}
+@media (min-width: 1024px) {
+    .settings-container {
+        max-width: 800px;
+    }
+}
+
+
+/* =====================================
+   SAVE SERVICE SETTINGS BUTTON
+===================================== */
+
+.service-save-section {
+    margin-top: 25px;
+    padding-top: 20px;
+    border-top: 1px solid #E5D7C5;
+}
+
+#saveServiceSettingsBtn {
+    width: 100%;
+    padding: 16px 20px;
+    border: none;
+    border-radius: 10px;
+    background: #713D25;
+    color: #F5EFE5;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.3s ease, transform 0.2s ease;
+}
+
+#saveServiceSettingsBtn:hover {
+    background: #493126;
+    transform: translateY(-2px);
+}
+
+#saveServiceSettingsBtn:active {
+    transform: translateY(0);
+}
+
+#serviceSaveMessage {
+    margin-top: 12px;
+    color: #493126;
+    font-size: 13px;
+    text-align: center;
+}

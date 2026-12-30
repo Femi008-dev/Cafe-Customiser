@@ -1,0 +1,526 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Owner Dashboard | Café Customiser</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #F5EFE5;
+            color: #493126;
+            font-family: Arial, Helvetica, sans-serif;
+            min-height: 100vh;
+            visibility: hidden;
+        }
+
+        body.ready {
+            visibility: visible;
+        }
+
+        button, a {
+            font-family: inherit;
+        }
+
+        .topbar {
+            background: #fffdf9;
+            padding: 18px 6%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 12px rgba(73, 49, 38, 0.06);
+        }
+
+        .brand {
+            font-size: 23px;
+            font-weight: bold;
+            color: #713D25;
+        }
+
+        .logout-button {
+            padding: 10px 18px;
+            background: transparent;
+            border: 1px solid #713D25;
+            color: #713D25;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .logout-button:hover {
+            background: #713D25;
+            color: white;
+        }
+
+        .logout-button:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        .dashboard {
+            max-width: 1150px;
+            width: 90%;
+            margin: 45px auto;
+        }
+
+        .welcome-section {
+            margin-bottom: 35px;
+        }
+
+        .welcome-section h1 {
+            font-size: 30px;
+            margin-bottom: 10px;
+        }
+
+        .welcome-section p {
+            color: #8b7566;
+            font-size: 15px;
+            line-height: 1.6;
+        }
+
+        .business-card {
+            background: #713D25;
+            color: #fffdf9;
+            padding: 30px;
+            border-radius: 16px;
+            margin-bottom: 35px;
+        }
+
+        .business-card p {
+            font-size: 13px;
+            opacity: 0.8;
+            margin-bottom: 9px;
+        }
+
+        .business-card h2 {
+            font-size: 25px;
+            overflow-wrap: anywhere;
+        }
+
+        .section-heading {
+            font-size: 19px;
+            margin-bottom: 18px;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .dashboard-card {
+            background: #fffdf9;
+            padding: 27px;
+            border-radius: 14px;
+            border: 1px solid #eaded1;
+            transition: 0.2s;
+            text-decoration: none;
+            color: #493126;
+            display: block;
+        }
+
+        .dashboard-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 25px rgba(73, 49, 38, 0.08);
+            border-color: #c7a68c;
+        }
+
+        .card-icon {
+            width: 48px;
+            height: 48px;
+            background: #F5EFE5;
+            color: #713D25;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            font-size: 23px;
+            margin-bottom: 19px;
+        }
+
+        .dashboard-card h3 {
+            font-size: 17px;
+            margin-bottom: 9px;
+        }
+
+        .dashboard-card p {
+            font-size: 13px;
+            line-height: 1.6;
+            color: #8b7566;
+        }
+
+        .card-link {
+            display: inline-block;
+            margin-top: 18px;
+            color: #713D25;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .status-section {
+            background: #fffdf9;
+            padding: 25px;
+            border-radius: 14px;
+            margin-top: 30px;
+            border: 1px solid #eaded1;
+        }
+
+        .status-section h3 {
+            margin-bottom: 12px;
+        }
+
+        .status-section p {
+            color: #8b7566;
+            font-size: 13px;
+            line-height: 1.7;
+        }
+
+        .status-label {
+            display: inline-block;
+            margin-top: 14px;
+            padding: 7px 12px;
+            background: #F5EFE5;
+            color: #80543B;
+            font-size: 12px;
+            border-radius: 20px;
+        }
+
+        footer {
+            text-align: center;
+            padding: 30px 15px;
+            color: #a18d7c;
+            font-size: 12px;
+        }
+
+        @media (max-width: 650px) {
+            .dashboard {
+                width: 92%;
+                margin: 30px auto;
+            }
+
+            .topbar {
+                padding: 16px 4%;
+            }
+
+            .brand {
+                font-size: 19px;
+            }
+
+            .welcome-section h1 {
+                font-size: 25px;
+            }
+
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+                gap: 15px;
+            }
+
+            .business-card {
+                padding: 25px;
+            }
+        }
+    </style>
+
+    <script src="cafe-config.js"></script>
+    <script src="cafe-connection.js"></script>
+</head>
+
+<body>
+
+    <header class="topbar">
+        <div class="brand">Café Customiser</div>
+
+        <button class="logout-button" id="logoutButton" type="button">
+            Log Out
+        </button>
+    </header>
+
+    <main class="dashboard">
+
+        <section class="welcome-section">
+            <h1 id="welcomeHeading">Welcome back!</h1>
+
+            <p>
+                Manage your business website, products,
+                customer orders and services from one place.
+            </p>
+        </section>
+
+        <section class="business-card">
+            <p>YOUR BUSINESS</p>
+            <h2 id="businessNameDisplay">My Business</h2>
+        </section>
+
+        <h2 class="section-heading">Manage Your Business</h2>
+
+        <section class="dashboard-grid">
+
+            <a href="cafe-settings.html" class="dashboard-card">
+                <div class="card-icon">⚙</div>
+                <h3>Website Settings</h3>
+                <p>
+                    Manage your business name, logo,
+                    homepage and products.
+                </p>
+                <span class="card-link">Manage Website →</span>
+            </a>
+
+            <a href="orders-dashboard.html" class="dashboard-card">
+                <div class="card-icon">🛍</div>
+                <h3>Orders Dashboard</h3>
+                <p>
+                    View customer orders, manage purchases
+                    and update order statuses.
+                </p>
+                <span class="card-link">View Orders →</span>
+            </a>
+
+            <a href="cafe-settings.html#services" class="dashboard-card">
+                <div class="card-icon">🔌</div>
+                <h3>Connect Services</h3>
+                <p>
+                    Configure your Supabase project,
+                    EmailJS and email services.
+                </p>
+                <span class="card-link">Configure Services →</span>
+            </a>
+
+            <a href="home.html" class="dashboard-card">
+                <div class="card-icon">🌐</div>
+                <h3>My Website</h3>
+                <p>
+                    Preview your customer-facing website
+                    and check your business homepage.
+                </p>
+                <span class="card-link">View Website →</span>
+            </a>
+
+        </section>
+
+        <section class="status-section">
+            <h3>Website Setup Status</h3>
+
+            <p id="setupDescription"></p>
+
+            <span class="status-label" id="setupStatus"></span>
+        </section>
+
+    </main>
+
+    <footer>
+        © 2026 Café Customiser. All rights reserved.
+    </footer>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", async function () {
+
+            "use strict";
+
+            const connection = window.CafeConnection;
+
+            const welcomeHeading =
+                document.getElementById("welcomeHeading");
+
+            const businessNameDisplay =
+                document.getElementById("businessNameDisplay");
+
+            const setupStatus =
+                document.getElementById("setupStatus");
+
+            const setupDescription =
+                document.getElementById("setupDescription");
+
+            const logoutButton =
+                document.getElementById("logoutButton");
+
+            let currentMode = "local";
+
+            function redirectToLogin() {
+                window.location.replace("owner-login.html");
+            }
+
+            try {
+
+                if (!connection) {
+                    throw new Error(
+                        "The website connection system could not load."
+                    );
+                }
+
+                currentMode = connection.isPublicMode()
+                    ? "public"
+                    : "local";
+
+                let settings = {};
+                let ownerName = "Owner";
+
+                // =====================================
+                // LOCAL PREVIEW MODE
+                // =====================================
+
+                if (currentMode === "local") {
+
+                    settings =
+                        connection.getLocalSettings() || {};
+
+                    ownerName =
+                        localStorage.getItem("ownerName") ||
+                        "Owner";
+
+                    setupStatus.textContent =
+                        "Local preview mode";
+
+                    setupDescription.textContent =
+                        "Your website changes are currently saved " +
+                        "in this browser. Connect and configure your " +
+                        "own services before publishing your website.";
+
+                }
+
+                // =====================================
+                // PUBLIC SUPABASE MODE
+                // =====================================
+
+                else {
+
+                    await connection.initialize();
+
+                    const user =
+                        await connection.getCurrentUser();
+
+                    if (!user) {
+                        redirectToLogin();
+                        return;
+                    }
+
+                    const isOwner =
+                        await connection.isOwner();
+
+                    if (!isOwner) {
+
+                        await connection.signOut();
+
+                        redirectToLogin();
+                        return;
+                    }
+
+                    const metadata =
+                        user.user_metadata || {};
+
+                    ownerName =
+                        metadata.full_name || "Owner";
+
+                    settings =
+                        await connection.getSettings() || {};
+
+                    setupStatus.textContent =
+                        "Public mode selected";
+
+                    setupDescription.textContent =
+                        "Your website is configured for public mode. " +
+                        "Complete your database security and service " +
+                        "setup before accepting real customer orders.";
+                }
+
+                // =====================================
+                // DISPLAY DASHBOARD INFORMATION
+                // =====================================
+
+                welcomeHeading.textContent =
+                    "Welcome back, " + ownerName + "!";
+
+                const businessName =
+                    settings.businessName ||
+                    localStorage.getItem("ownerBusinessName") ||
+                    "My Business";
+
+                businessNameDisplay.textContent =
+                    businessName;
+
+                // Reveal only after the required checks.
+                document.body.classList.add("ready");
+
+            } catch (error) {
+
+                console.error(
+                    "Dashboard loading error:",
+                    error
+                );
+
+                if (currentMode === "public") {
+
+                    alert(
+                        "We couldn't verify your owner account. " +
+                        "Please log in again."
+                    );
+
+                    redirectToLogin();
+
+                } else {
+
+                    alert(
+                        "The dashboard couldn't load. " +
+                        "Please check your website connection files."
+                    );
+
+                }
+
+                return;
+            }
+
+            // =====================================
+            // LOG OUT
+            // =====================================
+
+            logoutButton.addEventListener(
+                "click",
+                async function () {
+
+                    logoutButton.disabled = true;
+                    logoutButton.textContent = "Logging out...";
+
+                    try {
+
+                        if (currentMode === "public") {
+                            await connection.signOut();
+                        }
+
+                        localStorage.removeItem("ownerName");
+                        localStorage.removeItem("ownerBusinessName");
+
+                        if (currentMode === "public") {
+                            window.location.replace("owner-login.html");
+                        } else {
+                            window.location.reload();
+                        }
+
+                    } catch (error) {
+
+                        console.error(
+                            "Logout error:",
+                            error
+                        );
+
+                        alert(
+                            "We couldn't log you out. Please try again."
+                        );
+
+                        logoutButton.disabled = false;
+                        logoutButton.textContent = "Log Out";
+                    }
+                }
+            );
+
+        });
+    </script>
+
+</body>
+</html>

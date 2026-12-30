@@ -1,0 +1,474 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Owner Sign Up | Café Customiser</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: #F5EFE5;
+            color: #493126;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 460px;
+            background: #fffdf9;
+            padding: 40px 30px;
+            border-radius: 18px;
+            box-shadow: 0 10px 40px rgba(73,49,38,.09);
+        }
+
+        .brand {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .brand h1 {
+            color: #713D25;
+            font-size: 27px;
+        }
+
+        .brand p {
+            color: #967b68;
+            font-size: 13px;
+            margin-top: 8px;
+        }
+
+        h2 {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .description {
+            color: #8b7566;
+            font-size: 14px;
+            line-height: 1.7;
+            margin-bottom: 24px;
+        }
+
+        .form-group {
+            margin-bottom: 17px;
+        }
+
+        label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 9px;
+        }
+
+        input {
+            width: 100%;
+            padding: 14px;
+            border: 1px solid #dfd0c1;
+            border-radius: 9px;
+            outline: none;
+            font-size: 15px;
+            color: #493126;
+        }
+
+        input:focus {
+            border-color: #80543B;
+            box-shadow: 0 0 0 3px rgba(128,84,59,.10);
+        }
+
+        button {
+            width: 100%;
+            padding: 16px;
+            margin-top: 8px;
+            background: #713D25;
+            color: white;
+            border: none;
+            border-radius: 9px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: .65;
+            cursor: not-allowed;
+        }
+
+        .message {
+            font-size: 13px;
+            line-height: 1.7;
+            text-align: center;
+            margin-top: 17px;
+        }
+
+        .links {
+            text-align: center;
+            margin-top: 24px;
+            font-size: 14px;
+        }
+
+        .links a {
+            color: #713D25;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            color: #a18d7c;
+            font-size: 12px;
+        }
+    </style>
+
+    <script src="cafe-config.js"></script>
+    <script src="cafe-connection.js"></script>
+</head>
+
+<body>
+
+    <main class="container">
+
+        <div class="brand">
+            <h1>Café Customiser</h1>
+            <p>Business website management</p>
+        </div>
+
+        <h2>Create Owner Account</h2>
+
+        <p class="description">
+            Create your business owner account to manage your
+            website, products, settings and customer orders.
+        </p>
+
+        <form id="ownerSignupForm">
+
+            <div class="form-group">
+                <label for="ownerName">Your Full Name</label>
+                <input
+                    type="text"
+                    id="ownerName"
+                    placeholder="Enter your full name"
+                    autocomplete="name"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="businessName">Business Name</label>
+                <input
+                    type="text"
+                    id="businessName"
+                    placeholder="Enter your business name"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="ownerEmail">Email Address</label>
+                <input
+                    type="email"
+                    id="ownerEmail"
+                    placeholder="Enter your email"
+                    autocomplete="email"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="ownerPassword">Password</label>
+                <input
+                    type="password"
+                    id="ownerPassword"
+                    placeholder="At least 8 characters"
+                    minlength="8"
+                    autocomplete="new-password"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="confirmPassword">Confirm Password</label>
+                <input
+                    type="password"
+                    id="confirmPassword"
+                    placeholder="Enter your password again"
+                    minlength="8"
+                    autocomplete="new-password"
+                    required
+                >
+            </div>
+
+            <button type="submit" id="signupButton">
+                Create Owner Account
+            </button>
+
+            <p id="signupMessage" class="message" role="status"></p>
+
+        </form>
+
+        <div class="links">
+            Already have an owner account?
+            <a href="owner-login.html">Sign In</a>
+        </div>
+
+        <div class="footer">
+            © 2026 Café Customiser. All rights reserved.
+        </div>
+
+    </main>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", async function () {
+
+            "use strict";
+
+            const form = document.getElementById("ownerSignupForm");
+            const button = document.getElementById("signupButton");
+            const message = document.getElementById("signupMessage");
+
+            const connection = window.CafeConnection;
+
+            function showMessage(text, color) {
+                message.textContent = text;
+                message.style.color = color;
+            }
+
+            function setLoading(loading, text) {
+                button.disabled = loading;
+                button.textContent = text;
+            }
+
+            async function completeOwnerRegistration() {
+
+                const client = await connection.getSupabase();
+
+                if (!client) {
+                    throw new Error("Supabase connection is unavailable.");
+                }
+
+                const { data: sessionData, error: sessionError } =
+                    await client.auth.getSession();
+
+                if (sessionError) throw sessionError;
+
+                const session = sessionData.session;
+
+                if (!session) {
+                    throw new Error(
+                        "Your email confirmation was received, but your login session is missing. Please sign in and try again."
+                    );
+                }
+
+                const { data, error } = await client.functions.invoke(
+                    "register-business-owner"
+                );
+
+                if (error) {
+                    let details = error.message;
+
+                    if (error.context) {
+                        try {
+                            const response = await error.context.json();
+                            if (response.error) details = response.error;
+                        } catch (_) {}
+                    }
+
+                    throw new Error(details);
+                }
+
+                if (!data || !data.success) {
+                    throw new Error(
+                        data?.error || "Owner registration could not be completed."
+                    );
+                }
+
+                showMessage(
+                    "Your email is confirmed and your Business Owner Account is registered successfully. You can now sign in.",
+                    "#39734b"
+                );
+
+                form.reset();
+
+                const loginLink = document.querySelector(".links a");
+                loginLink.textContent = "Sign In to Your Dashboard";
+
+                return true;
+            }
+
+
+            // Handle return from email confirmation.
+
+            const params = new URLSearchParams(window.location.search);
+
+            if (params.get("owner-confirmed") === "1") {
+
+                form.style.display = "none";
+
+                setLoading(true, "Verifying your account...");
+
+                try {
+
+                    await connection.initialize();
+
+                    await completeOwnerRegistration();
+
+                } catch (error) {
+
+                    console.error("Owner registration error:", error);
+
+                    form.style.display = "block";
+
+                    showMessage(
+                        error.message || "We couldn't complete owner registration.",
+                        "#b42318"
+                    );
+
+                } finally {
+
+                    setLoading(false, "Create Owner Account");
+
+                    window.history.replaceState(
+                        {},
+                        document.title,
+                        window.location.pathname
+                    );
+
+                }
+            }
+
+
+            // Handle owner signup.
+
+            form.addEventListener("submit", async function (event) {
+
+                event.preventDefault();
+
+                const name =
+                    document.getElementById("ownerName").value.trim();
+
+                const businessName =
+                    document.getElementById("businessName").value.trim();
+
+                const email =
+                    document.getElementById("ownerEmail").value.trim();
+
+                const password =
+                    document.getElementById("ownerPassword").value;
+
+                const confirmation =
+                    document.getElementById("confirmPassword").value;
+
+                if (!name || !businessName || !email ||
+                    !password || !confirmation) {
+
+                    showMessage(
+                        "Please complete every field.",
+                        "#b42318"
+                    );
+                    return;
+                }
+
+                if (password.length < 8) {
+                    showMessage(
+                        "Your password must contain at least 8 characters.",
+                        "#b42318"
+                    );
+                    return;
+                }
+
+                if (password !== confirmation) {
+                    showMessage(
+                        "Your passwords do not match.",
+                        "#b42318"
+                    );
+                    return;
+                }
+
+                if (!connection || !connection.isPublicMode()) {
+                    showMessage(
+                        "Owner registration requires the configured public Supabase connection.",
+                        "#9b542c"
+                    );
+                    return;
+                }
+
+                setLoading(true, "Creating account...");
+
+                try {
+
+                    const client = await connection.getSupabase();
+
+                    const redirectUrl =
+                        window.location.origin +
+                        window.location.pathname +
+                        "?owner-confirmed=1";
+
+                    const { data, error } = await client.auth.signUp({
+
+                        email: email,
+
+                        password: password,
+
+                        options: {
+                            emailRedirectTo: redirectUrl,
+
+                            data: {
+                                full_name: name,
+                                business_name: businessName
+                            }
+                        }
+
+                    });
+
+                    if (error) throw error;
+
+                    if (data.session) {
+
+                        await completeOwnerRegistration();
+
+                    } else {
+
+                        showMessage(
+                            "Your account has been created. Please open the confirmation link sent to your email. After confirmation, you'll return here to finish owner registration.",
+                            "#39734b"
+                        );
+
+                        form.reset();
+
+                    }
+
+                } catch (error) {
+
+                    console.error("Owner signup error:", error);
+
+                    showMessage(
+                        error.message ||
+                        "We couldn't create your account. Please try again.",
+                        "#b42318"
+                    );
+
+                } finally {
+
+                    setLoading(false, "Create Owner Account");
+
+                }
+
+            });
+
+        });
+    </script>
+
+</body>
+</html>

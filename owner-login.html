@@ -1,0 +1,326 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Owner Login | Café Customiser</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: #F5EFE5;
+            color: #493126;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 440px;
+            background: #fffdf9;
+            padding: 40px 30px;
+            border-radius: 18px;
+            box-shadow: 0 10px 40px rgba(73,49,38,.09);
+        }
+
+        .brand {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .brand h1 {
+            color: #713D25;
+            font-size: 27px;
+        }
+
+        .brand p {
+            color: #967b68;
+            font-size: 13px;
+            margin-top: 8px;
+        }
+
+        h2 {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .description {
+            color: #8b7566;
+            font-size: 14px;
+            line-height: 1.7;
+            margin-bottom: 25px;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 9px;
+        }
+
+        input {
+            width: 100%;
+            padding: 15px;
+            border: 1px solid #dfd0c1;
+            border-radius: 9px;
+            outline: none;
+            font-size: 15px;
+            color: #493126;
+        }
+
+        input:focus {
+            border-color: #80543B;
+            box-shadow: 0 0 0 3px rgba(128,84,59,.10);
+        }
+
+        button {
+            width: 100%;
+            padding: 16px;
+            margin-top: 8px;
+            background: #713D25;
+            color: white;
+            border: none;
+            border-radius: 9px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: .65;
+            cursor: not-allowed;
+        }
+
+        .message {
+            font-size: 13px;
+            line-height: 1.6;
+            text-align: center;
+            margin-top: 17px;
+        }
+
+        .links {
+            text-align: center;
+            margin-top: 24px;
+            font-size: 14px;
+            line-height: 2;
+        }
+
+        .links a {
+            color: #713D25;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            color: #a18d7c;
+            font-size: 12px;
+        }
+    </style>
+
+    <script src="cafe-config.js"></script>
+    <script src="cafe-connection.js"></script>
+</head>
+
+<body>
+
+    <main class="container">
+
+        <div class="brand">
+            <h1>Café Customiser</h1>
+            <p>Business website management</p>
+        </div>
+
+        <h2>Owner Login</h2>
+
+        <p class="description">
+            Sign in to manage your business website, products,
+            settings and customer orders.
+        </p>
+
+        <form id="ownerLoginForm">
+
+            <div class="form-group">
+                <label for="ownerEmail">Email Address</label>
+                <input
+                    type="email"
+                    id="ownerEmail"
+                    placeholder="Enter your email"
+                    autocomplete="email"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="ownerPassword">Password</label>
+                <input
+                    type="password"
+                    id="ownerPassword"
+                    placeholder="Enter your password"
+                    autocomplete="current-password"
+                    required
+                >
+            </div>
+
+            <button type="submit" id="loginButton">
+                Sign In
+            </button>
+
+            <p id="loginMessage" class="message" role="status"></p>
+
+        </form>
+
+        <div class="links">
+            <a href="forgot-password.html">Forgot Password?</a>
+            <br>
+            Don't have an owner account?
+            <a href="owner-signup.html">Create Account</a>
+        </div>
+
+        <div class="footer">
+            © 2026 Café Customiser. All rights reserved.
+        </div>
+
+    </main>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+
+            "use strict";
+
+            const form =
+                document.getElementById("ownerLoginForm");
+
+            const emailInput =
+                document.getElementById("ownerEmail");
+
+            const passwordInput =
+                document.getElementById("ownerPassword");
+
+            const button =
+                document.getElementById("loginButton");
+
+            const message =
+                document.getElementById("loginMessage");
+
+
+            function showMessage(text, color) {
+                message.textContent = text;
+                message.style.color = color;
+            }
+
+
+            form.addEventListener("submit", async function (event) {
+
+                event.preventDefault();
+
+                const email = emailInput.value.trim();
+                const password = passwordInput.value;
+
+                if (!window.CafeConnection) {
+                    showMessage(
+                        "The connection system could not load. Please refresh the page.",
+                        "#b42318"
+                    );
+                    return;
+                }
+
+                if (!window.CafeConnection.isPublicMode()) {
+                    showMessage(
+                        "Owner login will become available after the public connection is configured.",
+                        "#9b542c"
+                    );
+                    return;
+                }
+
+                button.disabled = true;
+                button.textContent = "Signing in...";
+
+                try {
+
+                    const connection = window.CafeConnection;
+
+                    const result = await connection.signIn(
+                        email,
+                        password
+                    );
+
+                    if (result.error) {
+                        throw result.error;
+                    }
+
+                    const isOwner = await connection.isOwner();
+
+                    if (!isOwner) {
+
+                        await connection.signOut();
+
+                        throw new Error(
+                            "This account is not registered as the business owner. Customer accounts cannot access the owner dashboard."
+                        );
+                    }
+
+                    const user = result.data?.user;
+
+                    const ownerName =
+                        user?.user_metadata?.full_name ||
+                        user?.user_metadata?.name ||
+                        "Business Owner";
+
+                    const businessName =
+                        user?.user_metadata?.business_name || "";
+
+                    localStorage.setItem(
+                        "ownerName",
+                        ownerName
+                    );
+
+                    localStorage.setItem(
+                        "ownerBusinessName",
+                        businessName
+                    );
+
+                    showMessage(
+                        "Login successful. Opening your dashboard...",
+                        "#39734b"
+                    );
+
+                    window.location.href = "owner-dashboard.html";
+
+                } catch (error) {
+
+                    console.error("Owner login error:", error);
+
+                    showMessage(
+                        error.message ||
+                        "Unable to sign in. Please try again.",
+                        "#b42318"
+                    );
+
+                    button.disabled = false;
+                    button.textContent = "Sign In";
+
+                }
+
+            });
+
+        });
+    </script>
+
+</body>
+</html>

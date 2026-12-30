@@ -1,0 +1,1530 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Orders Dashboard | Café Customiser</title>
+
+<script src="cafe-connection.js" defer></script>
+
+<style>
+
+:root {
+    --background: #F5EFE5;
+    --card: #FFFFFF;
+    --text: #493126;
+    --brown: #713D25;
+    --secondary: #80543B;
+    --soft: #E8D2BD;
+    --border: #E8DCCF;
+    --muted: #8C786B;
+    --green: #397653;
+    --orange: #B9782E;
+    --red: #A94438;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background: var(--background);
+    color: var(--text);
+    font-family: Arial, sans-serif;
+    min-height: 100vh;
+}
+
+button, input, select {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+/* HEADER */
+
+.dashboard-header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 20px 5%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+.brand h1 {
+    font-size: 23px;
+    color: var(--brown);
+}
+
+.brand p {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 5px;
+}
+
+.header-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.header-actions a,
+.header-actions button {
+    text-decoration: none;
+    border: 1px solid var(--border);
+    background: white;
+    color: var(--brown);
+    padding: 11px 15px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.header-actions button {
+    background: var(--brown);
+    color: white;
+}
+
+/* MAIN */
+
+.dashboard-container {
+    width: 90%;
+    max-width: 1250px;
+    margin: 35px auto;
+}
+
+.welcome-section {
+    margin-bottom: 28px;
+}
+
+.welcome-section h2 {
+    font-size: 27px;
+    margin-bottom: 8px;
+}
+
+.welcome-section p {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+/* STATISTICS */
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 17px;
+    margin-bottom: 30px;
+}
+
+.stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    padding: 22px;
+}
+
+.stat-card p {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 13px;
+}
+
+.stat-card h3 {
+    font-size: 30px;
+    color: var(--brown);
+}
+
+.stat-card span {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 8px;
+}
+
+/* ORDERS SECTION */
+
+.orders-section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 25px;
+}
+
+.orders-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 22px;
+}
+
+.orders-heading h2 {
+    font-size: 21px;
+}
+
+.orders-heading p {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 6px;
+}
+
+.live-indicator {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--green);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.live-dot {
+    width: 8px;
+    height: 8px;
+    background: var(--green);
+    border-radius: 50%;
+}
+
+/* SEARCH */
+
+.order-tools {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 22px;
+}
+
+.order-tools input,
+.order-tools select {
+    background: #FFFCF8;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 13px;
+    outline: none;
+    color: var(--text);
+}
+
+.order-tools input {
+    flex: 1;
+    min-width: 0;
+}
+
+.order-tools input:focus,
+.order-tools select:focus {
+    border-color: var(--brown);
+}
+
+/* ORDER CARDS */
+
+.orders-list {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.order-card {
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 20px;
+    background: #FFFEFC;
+}
+
+.order-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    align-items: flex-start;
+    margin-bottom: 17px;
+}
+
+.order-reference {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.order-date {
+    color: var(--muted);
+    font-size: 11px;
+    margin-top: 6px;
+}
+
+.status-badge {
+    border-radius: 20px;
+    padding: 7px 11px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.status-pending {
+    color: #94601F;
+    background: #F9EBD4;
+}
+
+.status-preparing {
+    color: #315C91;
+    background: #E2EDF9;
+}
+
+.status-ready,
+.status-completed {
+    color: #397653;
+    background: #E0F0E4;
+}
+
+.status-cancelled {
+    color: #A94438;
+    background: #F8E3DF;
+}
+
+.order-customer {
+    margin-bottom: 18px;
+}
+
+.order-customer h3 {
+    font-size: 15px;
+    margin-bottom: 6px;
+}
+
+.order-customer p {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.7;
+}
+
+/* PRODUCT ITEMS */
+
+.order-products {
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.order-product {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+}
+
+.product-image,
+.product-placeholder {
+    width: 65px;
+    height: 65px;
+    border-radius: 10px;
+    object-fit: cover;
+    background: var(--soft);
+    flex-shrink: 0;
+}
+
+.product-placeholder {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: var(--brown);
+    font-size: 21px;
+}
+
+.product-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.product-info h4 {
+    font-size: 13px;
+    margin-bottom: 5px;
+}
+
+.product-info p {
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.product-price {
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* ORDER FOOTER */
+
+.order-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    padding-top: 17px;
+}
+
+.order-total p {
+    color: var(--muted);
+    font-size: 11px;
+    margin-bottom: 5px;
+}
+
+.order-total h3 {
+    font-size: 20px;
+    color: var(--brown);
+}
+
+.order-buttons {
+    display: flex;
+    gap: 9px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.details-btn,
+.status-select {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: white;
+    color: var(--brown);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.status-select {
+    max-width: 145px;
+}
+
+/* ORDER DETAILS */
+
+.order-extra {
+    display: none;
+    background: #F9F4ED;
+    border-radius: 10px;
+    padding: 17px;
+    margin-top: 17px;
+}
+
+.order-extra.show {
+    display: block;
+}
+
+.order-extra h4 {
+    font-size: 13px;
+    margin-bottom: 12px;
+}
+
+.order-extra p {
+    font-size: 12px;
+    line-height: 1.8;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+/* EMPTY AND ERROR STATES */
+
+.empty-state {
+    text-align: center;
+    padding: 55px 15px;
+}
+
+.empty-state .empty-icon {
+    font-size: 35px;
+    margin-bottom: 15px;
+}
+
+.empty-state h3 {
+    font-size: 17px;
+    margin-bottom: 8px;
+}
+
+.empty-state p {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.notice {
+    background: #FFF4DF;
+    border: 1px solid #EBD6AC;
+    color: #79551F;
+    padding: 15px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.6;
+    margin-bottom: 20px;
+    display: none;
+}
+
+/* TABLET */
+
+@media (max-width: 850px) {
+    .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .dashboard-container {
+        width: 93%;
+    }
+}
+
+/* MOBILE */
+
+@media (max-width: 560px) {
+    .dashboard-header {
+        padding: 17px 4%;
+        align-items: flex-start;
+    }
+
+    .brand h1 {
+        font-size: 18px;
+    }
+
+    .header-actions {
+        gap: 6px;
+    }
+
+    .header-actions a,
+    .header-actions button {
+        padding: 9px;
+        font-size: 10px;
+    }
+
+    .dashboard-container {
+        width: 93%;
+        margin: 25px auto;
+    }
+
+    .welcome-section h2 {
+        font-size: 23px;
+    }
+
+    .stat-card {
+        padding: 16px;
+    }
+
+    .stat-card h3 {
+        font-size: 25px;
+    }
+
+    .orders-section {
+        padding: 15px;
+    }
+
+    .orders-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .order-tools {
+        flex-direction: column;
+    }
+
+    .order-tools input,
+    .order-tools select {
+        width: 100%;
+    }
+
+    .order-card {
+        padding: 14px;
+    }
+
+    .order-bottom {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .order-buttons {
+        justify-content: flex-start;
+        width: 100%;
+    }
+
+    .status-select {
+        flex: 1;
+        max-width: none;
+    }
+
+    .product-image,
+    .product-placeholder {
+        width: 55px;
+        height: 55px;
+    }
+
+    .product-price {
+        font-size: 11px;
+    }
+}
+
+</style>
+</head>
+
+<body>
+
+<header class="dashboard-header">
+
+    <div class="brand">
+        <h1 id="businessName">Café Customiser</h1>
+        <p>Orders Management</p>
+    </div>
+
+    <div class="header-actions">
+        <a href="owner-dashboard.html">Dashboard</a>
+        <button type="button" id="refreshOrders">Refresh</button>
+    </div>
+
+</header>
+
+<main class="dashboard-container">
+
+    <section class="welcome-section">
+        <h2>Orders Overview</h2>
+        <p>Manage customer orders and keep track of your café's activity.</p>
+    </section>
+
+    <div class="notice" id="modeNotice"></div>
+
+    <section class="stats-grid">
+
+        <div class="stat-card">
+            <p>All Orders</p>
+            <h3 id="allOrdersCount">0</h3>
+            <span>Total orders received</span>
+        </div>
+
+        <div class="stat-card">
+            <p>Pending</p>
+            <h3 id="pendingCount">0</h3>
+            <span>Awaiting attention</span>
+        </div>
+
+        <div class="stat-card">
+            <p>Preparing</p>
+            <h3 id="preparingCount">0</h3>
+            <span>Currently being prepared</span>
+        </div>
+
+        <div class="stat-card">
+            <p>Completed</p>
+            <h3 id="completedCount">0</h3>
+            <span>Successfully completed</span>
+        </div>
+
+    </section>
+
+    <section class="orders-section">
+
+        <div class="orders-heading">
+            <div>
+                <h2>Recent Orders</h2>
+                <p id="ordersSubtitle">Your latest customer orders will appear here.</p>
+            </div>
+
+            <div class="live-indicator">
+                <span class="live-dot"></span>
+                <span id="connectionLabel">Local preview</span>
+            </div>
+        </div>
+
+        <div class="order-tools">
+
+            <input
+                type="search"
+                id="orderSearch"
+                placeholder="Search order number, customer or phone..."
+            >
+
+            <select id="statusFilter">
+                <option value="All">All Orders</option>
+                <option value="Pending">Pending</option>
+                <option value="Preparing">Preparing</option>
+                <option value="Ready">Ready</option>
+                <option value="Completed">Completed</option>
+                <option value="Cancelled">Cancelled</option>
+            </select>
+
+        </div>
+
+        <div class="orders-list" id="ordersList">
+
+            <div class="empty-state">
+                <div class="empty-icon">☕</div>
+                <h3>Loading orders...</h3>
+                <p>Please wait.</p>
+            </div>
+
+        </div>
+
+    </section>
+
+</main>
+
+<script>
+
+
+document.addEventListener("DOMContentLoaded", () => {
+
+    "use strict";
+
+    // ==========================================
+    // 1. INITIAL SETUP
+    // ==========================================
+
+    const connection = window.CafeConnection;
+
+    const ordersList = document.getElementById("ordersList");
+    const searchInput = document.getElementById("orderSearch");
+    const statusFilter = document.getElementById("statusFilter");
+    const modeNotice = document.getElementById("modeNotice");
+    const refreshButton = document.getElementById("refreshOrders");
+
+    let allOrders = [];
+
+
+    // ==========================================
+    // 2. SAFE HTML
+    // ==========================================
+
+    function escapeHTML(value) {
+
+        return String(value ?? "").replace(
+            /[&<>"']/g,
+            character => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#039;"
+            })[character]
+        );
+
+    }
+
+
+    // ==========================================
+    // 3. PRICE FORMAT
+    // ==========================================
+
+    function formatPrice(amount) {
+
+        return new Intl.NumberFormat("en-NG", {
+            style: "currency",
+            currency: "NGN",
+            maximumFractionDigits: 2
+        }).format(Number(amount) || 0);
+
+    }
+
+
+    // ==========================================
+    // 4. DATE FORMAT
+    // ==========================================
+
+    function formatDate(order) {
+
+        let dateValue = order.orderDate || order.createdAt;
+
+        if (!dateValue && order.orderNumber) {
+
+            const timestamp = String(order.orderNumber)
+                .replace(/^(BC|ORD)/, "");
+
+            dateValue = Number(timestamp);
+
+        }
+
+        if (!dateValue) return "Date unavailable";
+
+        const date = new Date(dateValue);
+
+        if (Number.isNaN(date.getTime())) {
+            return "Date unavailable";
+        }
+
+        return date.toLocaleString("en-NG", {
+            dateStyle: "medium",
+            timeStyle: "short"
+        });
+
+    }
+
+
+    // ==========================================
+    // 5. BUSINESS SETTINGS
+    // ==========================================
+
+    function loadBusinessName() {
+
+        try {
+
+            const settings = connection &&
+                typeof connection.getLocalSettings === "function"
+                ? connection.getLocalSettings()
+                : JSON.parse(
+                    localStorage.getItem("cafeSettingsDraft")
+                ) || {};
+
+            if (settings && settings.businessName) {
+
+                document.getElementById("businessName").textContent =
+                    settings.businessName;
+
+            }
+
+        } catch (error) {
+
+            console.error("Could not load business name:", error);
+
+        }
+
+    }
+
+
+    // ==========================================
+    // 6. PRODUCT INFORMATION
+    // ==========================================
+
+    function getProductName(item) {
+
+        return item.name || item.drink || "Product";
+
+    }
+
+
+    function getItemOptions(item) {
+
+        const options = Array.isArray(item.options)
+            ? [...item.options].filter(Boolean)
+            : [];
+
+        const customisations = Array.isArray(item.customisations)
+            ? item.customisations
+            : [];
+
+        customisations.forEach(customisation => {
+
+            if (!customisation || !customisation.name) return;
+
+            const group = customisation.group || "";
+
+            const optionText = group
+                ? `${group}: ${customisation.name}`
+                : customisation.name;
+
+            const extraPrice = Number(customisation.price || 0);
+
+            const displayText = extraPrice > 0
+                ? `${optionText} (+${formatPrice(extraPrice)})`
+                : `${optionText} (Free)`;
+
+            const existingIndex = options.indexOf(optionText);
+
+            if (existingIndex !== -1) {
+
+                options[existingIndex] = displayText;
+
+            } else if (!options.includes(displayText)) {
+
+                options.push(displayText);
+
+            }
+
+        });
+
+        if (
+            item.selectedSize &&
+            !options.some(option =>
+                String(option).toLowerCase().includes(
+                    String(item.selectedSize).toLowerCase()
+                )
+            )
+        ) {
+
+            options.push(`Size: ${item.selectedSize}`);
+
+        }
+
+        return [...new Set(options)].join(", ");
+
+    }
+
+
+    // ==========================================
+    // 7. ORDER STATUS
+    // ==========================================
+
+    function normalizeStatus(status) {
+
+        return String(status || "Pending")
+            .trim()
+            .toLowerCase();
+
+    }
+
+
+    function getStatusLabel(status) {
+
+        const labels = {
+            pending: "Pending",
+            preparing: "Preparing",
+            ready: "Ready",
+            completed: "Completed",
+            cancelled: "Cancelled",
+            canceled: "Cancelled"
+        };
+
+        return labels[normalizeStatus(status)] || "Pending";
+
+    }
+
+
+    function getStatusClass(status) {
+
+        const normalized = normalizeStatus(status);
+
+        return normalized === "canceled"
+            ? "cancelled"
+            : normalized;
+
+    }
+
+
+    // ==========================================
+    // 8. UPDATE STATISTICS
+    // ==========================================
+
+    function updateStatistics() {
+
+        document.getElementById("allOrdersCount").textContent =
+            allOrders.length;
+
+        document.getElementById("pendingCount").textContent =
+            allOrders.filter(order =>
+                normalizeStatus(order.status) === "pending"
+            ).length;
+
+        document.getElementById("preparingCount").textContent =
+            allOrders.filter(order =>
+                normalizeStatus(order.status) === "preparing"
+            ).length;
+
+        document.getElementById("completedCount").textContent =
+            allOrders.filter(order =>
+                normalizeStatus(order.status) === "completed"
+            ).length;
+
+    }
+
+
+    // ==========================================
+    // 9. CUSTOMER DETAILS
+    // ==========================================
+
+    function getCustomerDetails(order) {
+
+        const details = [];
+
+        if (order.customerName) {
+            details.push(
+                `<p>Customer: ${escapeHTML(order.customerName)}</p>`
+            );
+        }
+
+        if (order.customerPhone) {
+            details.push(
+                `<p>Phone: ${escapeHTML(order.customerPhone)}</p>`
+            );
+        }
+
+        if (order.method) {
+            details.push(
+                `<p>Order type: ${escapeHTML(order.method)}</p>`
+            );
+        }
+
+        if (order.table) {
+            details.push(
+                `<p>Table: ${escapeHTML(order.table)}</p>`
+            );
+        }
+
+        if (order.pickupTime) {
+            details.push(
+                `<p>Pickup time: ${escapeHTML(order.pickupTime)}</p>`
+            );
+        }
+
+        if (order.customerAddress) {
+            details.push(
+                `<p>Delivery address: ${escapeHTML(order.customerAddress)}</p>`
+            );
+        }
+
+        if (order.deliveryDirections) {
+            details.push(
+                `<p>Directions: ${escapeHTML(order.deliveryDirections)}</p>`
+            );
+        }
+
+        if (order.notes) {
+            details.push(
+                `<p>Customer notes: ${escapeHTML(order.notes)}</p>`
+            );
+        }
+
+        return details.join("");
+
+    }
+
+
+    // ==========================================
+    // 10. DISPLAY PRODUCTS
+    // ==========================================
+
+    function getOrderProducts(order) {
+
+        const items = Array.isArray(order.items)
+            ? order.items
+            : [];
+
+        if (!items.length) {
+
+            return `
+                <p class="order-date">
+                    No product information available.
+                </p>
+            `;
+
+        }
+
+        return items.map(item => {
+
+            const name = getProductName(item);
+
+            const quantity = Math.max(
+                1,
+                Number(item.quantity) || 1
+            );
+
+            const price = Number(item.price) || 0;
+
+            const image = item.image || "";
+
+            const options = getItemOptions(item);
+
+            const itemTotal = Number.isFinite(Number(item.total))
+                ? Number(item.total)
+                : price * quantity;
+
+            return `
+
+                <div class="order-product">
+
+                    ${
+                        image
+                        ? `
+                            <img
+                                class="product-image"
+                                src="${escapeHTML(image)}"
+                                alt="${escapeHTML(name)}"
+                            >
+                        `
+                        : `
+                            <div class="product-placeholder">🍽️</div>
+                        `
+                    }
+
+                    <div class="product-info">
+
+                        <h4>${escapeHTML(name)}</h4>
+
+                        <p>Quantity: ${quantity}</p>
+
+                        ${
+                            options
+                            ? `<p>${escapeHTML(options)}</p>`
+                            : ""
+                        }
+
+                    </div>
+
+                    <div class="product-price">
+                        ${formatPrice(itemTotal)}
+                    </div>
+
+                </div>
+
+            `;
+
+        }).join("");
+
+    }
+
+
+    // ==========================================
+    // 11. CREATE ORDER CARD
+    // ==========================================
+
+    function createOrderCard(order, index) {
+
+        const orderNumber = order.orderNumber || "Order";
+
+        const status = getStatusLabel(order.status);
+
+        const statusClass = getStatusClass(order.status);
+
+        const total = Number(
+            order.total ?? order.subtotal ?? 0
+        );
+
+        const subtotal = Number(
+            order.subtotal ?? total
+        );
+
+        const deliveryFee = Number(order.deliveryFee) || 0;
+
+        const detailsId = `order-details-${index}`;
+
+        const statuses = [
+            "Pending",
+            "Preparing",
+            "Ready",
+            "Completed",
+            "Cancelled"
+        ];
+
+        return `
+
+            <article class="order-card">
+
+                <div class="order-top">
+
+                    <div>
+
+                        <div class="order-reference">
+                            #${escapeHTML(orderNumber)}
+                        </div>
+
+                        <div class="order-date">
+                            ${formatDate(order)}
+                        </div>
+
+                    </div>
+
+                    <span class="status-badge status-${statusClass}">
+                        ${status}
+                    </span>
+
+                </div>
+
+
+                <div class="order-customer">
+
+                    <h3>
+                        ${escapeHTML(
+                            order.customerName || "Guest Customer"
+                        )}
+                    </h3>
+
+                    <p>
+
+                        ${escapeHTML(order.method || "Order")}
+
+                        ${
+                            order.customerPhone
+                            ? " · " + escapeHTML(order.customerPhone)
+                            : ""
+                        }
+
+                    </p>
+
+                </div>
+
+
+                <div class="order-products">
+
+                    ${getOrderProducts(order)}
+
+                </div>
+
+
+                <div class="order-bottom">
+
+                    <div class="order-total">
+
+                        <p>Order Total</p>
+
+                        <h3>${formatPrice(total)}</h3>
+
+                    </div>
+
+
+                    <div class="order-buttons">
+
+                        <button
+                            type="button"
+                            class="details-btn"
+                            data-details="${detailsId}"
+                        >
+                            View Details
+                        </button>
+
+
+                        <select
+                            class="status-select"
+                            data-order-number="${escapeHTML(orderNumber)}"
+                            aria-label="Change order status"
+                        >
+
+                            ${statuses.map(option => `
+
+                                <option
+                                    value="${option}"
+                                    ${option === status ? "selected" : ""}
+                                >
+                                    ${option}
+                                </option>
+
+                            `).join("")}
+
+                        </select>
+
+                    </div>
+
+                </div>
+
+
+                <div class="order-extra" id="${detailsId}">
+
+                    <h4>Customer & Order Information</h4>
+
+                    ${getCustomerDetails(order)}
+
+                    <p>Subtotal: ${formatPrice(subtotal)}</p>
+
+                    <p>Delivery fee: ${formatPrice(deliveryFee)}</p>
+
+                    <p>Order total: ${formatPrice(total)}</p>
+
+                    <p>
+                        Order reference: ${escapeHTML(orderNumber)}
+                    </p>
+
+                </div>
+
+            </article>
+
+        `;
+
+    }
+
+
+    // ==========================================
+    // 12. SEARCH AND FILTER
+    // ==========================================
+
+    function getFilteredOrders() {
+
+        const search = searchInput.value.trim().toLowerCase();
+
+        const selectedStatus = statusFilter.value;
+
+        return allOrders.filter(order => {
+
+            const searchableText = [
+
+                order.orderNumber,
+                order.customerName,
+                order.customerPhone,
+                order.method
+
+            ].join(" ").toLowerCase();
+
+
+            const matchesSearch = searchableText.includes(search);
+
+            const matchesStatus =
+                selectedStatus === "All" ||
+                normalizeStatus(order.status) ===
+                normalizeStatus(selectedStatus);
+
+            return matchesSearch && matchesStatus;
+
+        });
+
+    }
+
+
+    // ==========================================
+    // 13. RENDER ORDERS
+    // ==========================================
+
+    function renderOrders() {
+
+        updateStatistics();
+
+        const filteredOrders = getFilteredOrders();
+
+        if (!filteredOrders.length) {
+
+            const hasOrders = allOrders.length > 0;
+
+            ordersList.innerHTML = `
+
+                <div class="empty-state">
+
+                    <div class="empty-icon">🍽️</div>
+
+                    <h3>
+                        ${hasOrders ? "No matching orders" : "No orders yet"}
+                    </h3>
+
+                    <p>
+                        ${
+                            hasOrders
+                            ? "No orders match your current search or filter."
+                            : "New customer orders will appear here when they are placed."
+                        }
+                    </p>
+
+                </div>
+
+            `;
+
+            return;
+
+        }
+
+
+        ordersList.innerHTML = filteredOrders.map(
+            (order, index) => createOrderCard(order, index)
+        ).join("");
+
+    }
+
+
+    // ==========================================
+    // 14. LOAD ORDERS
+    // ==========================================
+
+    function loadOrders() {
+
+        if (!connection) {
+
+            ordersList.innerHTML = `
+
+                <div class="empty-state">
+
+                    <h3>Connection system unavailable</h3>
+
+                    <p>
+                        Check that cafe-connection.js is correctly linked.
+                    </p>
+
+                </div>
+
+            `;
+
+            return;
+
+        }
+
+
+        const mode = connection.getMode();
+
+
+        if (mode === "public") {
+
+            modeNotice.style.display = "block";
+
+            modeNotice.textContent =
+                "Public mode is selected, but online order management is not activated yet. Complete the database and security setup before accepting online orders.";
+
+            document.getElementById("connectionLabel").textContent =
+                "Public setup pending";
+
+            allOrders = [];
+
+            document.getElementById("ordersSubtitle").textContent =
+                "Online order connection not yet activated.";
+
+            renderOrders();
+
+            return;
+
+        }
+
+
+        modeNotice.style.display = "none";
+
+        document.getElementById("connectionLabel").textContent =
+            "Local preview";
+
+
+        try {
+
+            allOrders = connection.getLocalOrders() || [];
+
+        } catch (error) {
+
+            console.error("Could not load orders:", error);
+
+            allOrders = [];
+
+        }
+
+
+        allOrders.sort((a, b) => {
+
+            return new Date(b.orderDate || b.savedAt || 0) -
+                   new Date(a.orderDate || a.savedAt || 0);
+
+        });
+
+
+        document.getElementById("ordersSubtitle").textContent =
+            `${allOrders.length} ${
+                allOrders.length === 1 ? "order" : "orders"
+            } received`;
+
+
+        renderOrders();
+
+    }
+
+
+    // ==========================================
+    // 15. VIEW ORDER DETAILS
+    // ==========================================
+
+    ordersList.addEventListener("click", event => {
+
+        const button = event.target.closest("[data-details]");
+
+        if (!button) return;
+
+        const details = document.getElementById(
+            button.dataset.details
+        );
+
+        if (!details) return;
+
+        details.classList.toggle("show");
+
+        button.textContent = details.classList.contains("show")
+            ? "Hide Details"
+            : "View Details";
+
+    });
+
+
+    // ==========================================
+    // 16. UPDATE ORDER STATUS
+    // ==========================================
+
+    ordersList.addEventListener("change", event => {
+
+        const select = event.target.closest(".status-select");
+
+        if (!select) return;
+
+        if (connection.getMode() !== "local") {
+
+            alert("Online status updates are not activated yet.");
+
+            loadOrders();
+
+            return;
+
+        }
+
+
+        const orderNumber = select.dataset.orderNumber;
+
+        const newStatus = select.value;
+
+
+        try {
+
+            const updated = connection.updateLocalOrderStatus(
+                orderNumber,
+                newStatus
+            );
+
+            if (updated === false) {
+
+                alert("Could not update this order.");
+
+                loadOrders();
+
+                return;
+
+            }
+
+            loadOrders();
+
+        } catch (error) {
+
+            console.error("Status update error:", error);
+
+            alert("There was a problem updating the order.");
+
+            loadOrders();
+
+        }
+
+    });
+
+
+    // ==========================================
+    // 17. SEARCH AND FILTER EVENTS
+    // ==========================================
+
+    searchInput.addEventListener("input", renderOrders);
+
+    statusFilter.addEventListener("change", renderOrders);
+
+
+    // ==========================================
+    // 18. REFRESH BUTTON
+    // ==========================================
+
+    refreshButton.addEventListener("click", loadOrders);
+
+
+    // ==========================================
+    // 19. OTHER TAB UPDATES
+    // ==========================================
+
+    window.addEventListener("storage", event => {
+
+        if (
+            event.key === "brewOrdersLocal" ||
+            event.key === "brewCurrentOrder"
+        ) {
+
+            loadOrders();
+
+        }
+
+    });
+
+
+    // ==========================================
+    // 20. START DASHBOARD
+    // ==========================================
+
+    loadBusinessName();
+
+    loadOrders();
+
+});
+
+
+</script>
+
+</body>
+</html>

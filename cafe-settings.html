@@ -1,0 +1,833 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Café Customiser</title>
+
+    <link rel="stylesheet" href="cafe-settings.css">
+
+    <link href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap" rel="stylesheet">
+
+    <style>
+        html {
+            visibility: hidden;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>Café Customiser</h1>
+    <p>Make this website feel like your business.</p>
+</header>
+
+<main class="settings-container">
+
+    <!-- 1. BUSINESS INFORMATION -->
+
+    <section class="settings-card">
+
+        <h2>1. Business Information</h2>
+        <p>Tell us a little about your business.</p>
+
+        <div class="form-group">
+            <label for="businessName">Business Name</label>
+            <input type="text" id="businessName" placeholder="e.g. Sweet Treats Café">
+        </div>
+
+        <div class="form-group">
+            <label for="businessType">Business Type</label>
+            <select id="businessType">
+                <option value="Coffee Shop">Coffee Shop</option>
+                <option value="Bakery">Bakery</option>
+                <option value="Juice Bar">Juice Bar</option>
+                <option value="Bubble Tea Shop">Bubble Tea Shop</option>
+                <option value="Dessert Shop">Dessert Shop</option>
+                <option value="Food & Drinks">Food & Drinks</option>
+                <option value="Other">Other</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="tagline">Business Tagline</label>
+            <input type="text" id="tagline" placeholder="e.g. Happiness in every bite.">
+        </div>
+
+    </section>
+
+
+    <!-- 2. BUSINESS LOGO -->
+
+    <section class="settings-card">
+
+        <h2>2. Business Logo</h2>
+        <p>Upload your business logo.</p>
+
+        <div class="form-group">
+            <label for="businessLogo">Choose Logo</label>
+            <input type="file" id="businessLogo" accept="image/*">
+        </div>
+
+        <div id="logoPlaceholder">
+            Your logo preview will appear here.
+        </div>
+
+        <img
+            id="logoPreview"
+            src=""
+            alt="Business logo preview"
+            style="display:none;"
+        >
+
+    </section>
+
+
+    <!-- 3. CONTACT INFORMATION -->
+
+    <section class="settings-card">
+
+        <h2>3. Contact Information</h2>
+        <p>Let customers know how to reach your business.</p>
+
+        <div class="form-group">
+            <label for="businessEmail">Business Email</label>
+            <input type="email" id="businessEmail" placeholder="hello@yourbusiness.com">
+        </div>
+
+        <div class="form-group">
+            <label for="businessPhone">Business Phone</label>
+            <input type="tel" id="businessPhone" placeholder="Enter your phone number">
+        </div>
+
+        <div class="form-group">
+            <label for="instagramLink">Instagram Link</label>
+            <input type="url" id="instagramLink" placeholder="https://instagram.com/yourbusiness">
+        </div>
+
+        <div class="form-group">
+            <label for="businessAddress">Business Address</label>
+            <input type="text" id="businessAddress" placeholder="Enter your business address">
+        </div>
+
+    </section>
+
+
+    <!-- 4. DELIVERY SETTINGS -->
+
+    <section class="settings-card">
+
+        <h2>4. Delivery Settings</h2>
+
+        <p>
+            Set the standard delivery fee customers will pay
+            when they choose delivery.
+        </p>
+
+        <div class="form-group">
+
+            <label for="deliveryFee">Standard Delivery Fee (₦)</label>
+
+            <input
+                type="number"
+                id="deliveryFee"
+                min="0"
+                step="1"
+                placeholder="e.g. 1500"
+            >
+
+            <p class="field-help">
+                This fee will automatically be added to every delivery order.
+                Dine In and Takeaway orders will not have a delivery fee.
+            </p>
+
+        </div>
+
+    </section>
+
+
+    <!-- 5. HOMEPAGE CONTENT -->
+
+    <section class="settings-card">
+
+        <h2>5. Homepage Content</h2>
+
+        <p>
+            Make the words on your homepage sound like your business.
+            You can change the headings and descriptions below.
+        </p>
+
+        <div class="connection-section">
+
+            <h3>Homepage Welcome Section</h3>
+
+            <p>
+                This is the first main section customers see
+                when they visit your website.
+            </p>
+
+            <div class="form-group">
+                <label for="heroLabel">Small Heading</label>
+                <input type="text" id="heroLabel" placeholder="e.g. FRESHLY MADE EVERY DAY">
+            </div>
+
+            <div class="form-group">
+                <label for="heroHeading">Main Heading</label>
+                <textarea id="heroHeading" placeholder="e.g. Your daily cup of happiness."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="heroDescription">Description</label>
+                <textarea id="heroDescription" placeholder="Tell customers what makes your business special."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="heroImage">Homepage Image</label>
+                <input type="file" id="heroImage" accept="image/*">
+            </div>
+
+            <img
+                id="heroImagePreview"
+                src=""
+                alt="Homepage image preview"
+                hidden
+            >
+
+        </div>
+
+
+        <div class="connection-section">
+
+            <h3>About Your Business</h3>
+
+            <p>Tell customers about your business and what you offer.</p>
+
+            <div class="form-group">
+                <label for="aboutDescription">About Description</label>
+                <textarea id="aboutDescription" placeholder="Write a short introduction about your business."></textarea>
+            </div>
+
+            <h3>About Card One</h3>
+
+            <div class="form-group">
+                <label for="aboutCard1Title">Card Heading</label>
+                <input type="text" id="aboutCard1Title" placeholder="e.g. Freshly Made">
+            </div>
+
+            <div class="form-group">
+                <label for="aboutCard1Description">Card Description</label>
+                <textarea id="aboutCard1Description" placeholder="Describe what makes your products special."></textarea>
+            </div>
+
+            <h3>About Card Two</h3>
+
+            <div class="form-group">
+                <label for="aboutCard2Title">Card Heading</label>
+                <input type="text" id="aboutCard2Title" placeholder="e.g. Made With Love">
+            </div>
+
+            <div class="form-group">
+                <label for="aboutCard2Description">Card Description</label>
+                <textarea id="aboutCard2Description" placeholder="Tell customers more about your business."></textarea>
+            </div>
+
+        </div>
+
+
+        <div class="connection-section">
+
+            <h3>Menu Introduction</h3>
+
+            <p>These headings appear above your products.</p>
+
+            <div class="form-group">
+                <label for="menuHeading">Menu Heading</label>
+                <input type="text" id="menuHeading" placeholder="e.g. Find Your Favourite Treat">
+            </div>
+
+            <div class="form-group">
+                <label for="menuDescription">Menu Description</label>
+                <textarea id="menuDescription" placeholder="Introduce customers to your menu."></textarea>
+            </div>
+
+        </div>
+
+
+        <div class="connection-section">
+
+            <h3>Homepage Contact Banner</h3>
+
+            <p>
+                This is the promotional message above your contact section.
+            </p>
+
+            <div class="form-group">
+                <label for="bannerHeading">Banner Heading</label>
+                <input type="text" id="bannerHeading" placeholder="e.g. Good Food. Good Moments.">
+            </div>
+
+            <div class="form-group">
+                <label for="bannerDescription">Banner Description</label>
+                <textarea id="bannerDescription" placeholder="Add a short message for your customers."></textarea>
+            </div>
+
+        </div>
+
+
+        <div class="connection-section">
+
+            <h3>Contact Section</h3>
+
+            <p>
+                Personalise the heading and the titles of your contact cards.
+            </p>
+
+            <div class="form-group">
+                <label for="contactHeading">Contact Heading</label>
+                <input type="text" id="contactHeading" placeholder="e.g. Let's Talk">
+            </div>
+
+            <div class="form-group">
+                <label for="emailCardTitle">Email Card Title</label>
+                <input type="text" id="emailCardTitle" placeholder="e.g. Send Us An Email">
+            </div>
+
+            <div class="form-group">
+                <label for="phoneCardTitle">Phone Card Title</label>
+                <input type="text" id="phoneCardTitle" placeholder="e.g. Give Us A Call">
+            </div>
+
+        </div>
+
+        <p class="field-help">
+            Your menu label, product layout, contact form and website navigation
+            will keep their existing design.
+        </p>
+
+    </section>
+
+
+    <!-- 6. PRODUCT MANAGER -->
+
+    <section class="settings-card">
+
+        <h2>6. Product Manager</h2>
+
+        <p>Add and manage the products customers see on your website.</p>
+
+        <div id="productManager">
+
+            <div class="product-manager-header">
+
+                <h3>My Products</h3>
+
+                <button type="button" id="addProductBtn">
+                    + Add New Product
+                </button>
+
+            </div>
+
+            <div id="productList">
+                <p id="emptyProductsMessage">
+                    You haven't added any products yet.
+                </p>
+            </div>
+
+        </div>
+
+
+        <div id="productForm" hidden>
+
+            <h3 id="productFormTitle">Add New Product</h3>
+
+            <div class="form-group">
+                <label for="productName">Product Name</label>
+                <input type="text" id="productName" placeholder="e.g. Chocolate Cake">
+            </div>
+
+            <div class="form-group">
+                <label for="productDescription">Description</label>
+                <textarea id="productDescription" placeholder="Tell customers what makes this product special."></textarea>
+            </div>
+
+
+            <div class="form-group">
+
+                <label for="pricingType">Pricing Type</label>
+
+                <select id="pricingType">
+                    <option value="fixed">One Price</option>
+                    <option value="sizes">Different Prices by Size</option>
+                </select>
+
+                <p class="field-help">
+                    Choose one price for the product or offer different prices
+                    for different sizes.
+                </p>
+
+            </div>
+
+
+            <div class="form-group" id="fixedPriceSection">
+
+                <label for="fixedPrice">Product Price (₦)</label>
+
+                <input
+                    type="number"
+                    id="fixedPrice"
+                    min="0"
+                    step="1"
+                    placeholder="e.g. 2500"
+                >
+
+            </div>
+
+
+            <div class="form-group" id="sizePriceSection" hidden>
+
+                <label>Product Size & Prices</label>
+
+                <p class="field-help">
+                    Set the prices customers pay for each available size.
+                    You can leave a size blank if you do not offer it.
+                </p>
+
+                <div class="size-price-group">
+
+                    <div>
+                        <label for="smallPrice">Small (₦)</label>
+                        <input type="number" id="smallPrice" min="0" step="1" placeholder="e.g. 2500">
+                    </div>
+
+                    <div>
+                        <label for="mediumPrice">Medium (₦)</label>
+                        <input type="number" id="mediumPrice" min="0" step="1" placeholder="e.g. 3000">
+                    </div>
+
+                    <div>
+                        <label for="largePrice">Large (₦)</label>
+                        <input type="number" id="largePrice" min="0" step="1" placeholder="e.g. 3500">
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="customisation-builder">
+
+                <div class="builder-heading">
+                    <h3>Product Customisations</h3>
+                    <span class="optional-label">Optional</span>
+                </div>
+
+                <p class="builder-intro">
+                    Let customers personalise this product. Create your own groups
+                    and options. For example, you could add frosting, toppings,
+                    flavours, fillings or extras.
+                </p>
+
+                <div id="customisationGroups"></div>
+
+                <button
+                    type="button"
+                    id="addCustomisationGroupBtn"
+                    class="outline-action-btn"
+                >
+                    + Add Customisation Group
+                </button>
+
+                <p class="builder-note">
+                    No customisations needed? Simply leave this section empty.
+                </p>
+
+            </div>
+
+
+            <div class="form-group">
+                <label for="productCategory">Category</label>
+                <input type="text" id="productCategory" placeholder="e.g. Coffee, Cakes, Juice">
+            </div>
+
+            <div class="form-group">
+                <label for="productImage">Product Image</label>
+                <input type="file" id="productImage" accept="image/*">
+            </div>
+
+            <img id="productImagePreview" src="" alt="Product preview" hidden>
+
+
+            <div class="product-form-buttons">
+
+                <button type="button" id="saveProductBtn">
+                    Save Product
+                </button>
+
+                <button type="button" id="cancelProductBtn">
+                    Cancel
+                </button>
+
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- 7. OPTIONAL REWARDS PROGRAMME -->
+
+    <section class="settings-card" id="rewardsSettings">
+
+        <h2>7. Optional Rewards Programme</h2>
+
+        <p>
+            Let customers earn rewards when they order from your business.
+            This feature is completely optional.
+        </p>
+
+        <div class="form-group">
+
+            <label for="rewardsEnabled">Enable Rewards Programme</label>
+
+            <select id="rewardsEnabled">
+                <option value="false">No — I don't want a rewards programme</option>
+                <option value="true">Yes — Enable rewards for my customers</option>
+            </select>
+
+            <p class="field-help">
+                When disabled, the rewards page and rewards links will be hidden
+                from your customer website.
+            </p>
+
+        </div>
+
+
+        <div id="rewardsOptions" hidden>
+
+            <h3>Customise Your Rewards Programme</h3>
+
+            <p class="field-help">
+                Choose how many stamps customers need and what they receive
+                when they qualify for a reward.
+            </p>
+
+            <div class="form-group">
+                <label for="rewardProgramName">Programme Name</label>
+                <input type="text" id="rewardProgramName" placeholder="e.g. Loyalty Club">
+            </div>
+
+            <div class="form-group">
+                <label for="rewardStampTarget">Number of Stamps Required</label>
+                <input type="number" id="rewardStampTarget" min="1" max="100" step="1" value="10" placeholder="e.g. 10">
+                <p class="field-help">
+                    How many stamps must a customer collect before receiving a reward?
+                </p>
+            </div>
+
+            <div class="form-group">
+                <label for="rewardItemName">Reward Item</label>
+                <input type="text" id="rewardItemName" placeholder="e.g. Free Cake, Free Meal, Free Drink">
+            </div>
+
+            <div class="form-group">
+                <label for="rewardDisplayName">Reward Display Name</label>
+                <input type="text" id="rewardDisplayName" placeholder="e.g. One Free Meal">
+            </div>
+
+            <div class="form-group">
+                <label for="rewardDescription">Reward Description</label>
+                <textarea id="rewardDescription" placeholder="Explain what customers receive when they redeem their reward."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="rewardRules">How Customers Earn Stamps</label>
+                <textarea id="rewardRules" placeholder="e.g. Earn one stamp for every eligible completed order."></textarea>
+                <p class="field-help">
+                    Explain your reward rules to customers. The automatic stamp
+                    calculation still needs to be configured to enforce these rules.
+                </p>
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- SAVE SETTINGS -->
+
+    <section class="save-section">
+
+        <button type="button" id="saveSettingsBtn">
+            Save My Settings
+        </button>
+
+        <p id="saveMessage"></p>
+
+    </section>
+
+
+    <!-- 8. CONNECT YOUR SERVICES -->
+
+    <section class="settings-card" id="services">
+
+        <h2>8. Connect Your Services</h2>
+
+        <p>
+            Connect the services that power your café website.
+            You only need to complete this setup once.
+        </p>
+
+
+        <!-- SUPABASE -->
+
+        <div class="connection-section">
+
+            <h3>Supabase Connection</h3>
+
+            <p>
+                Supabase manages customer accounts, profiles, products and orders.
+                Connect your own Supabase project to activate your website's
+                database connection.
+            </p>
+
+            <div class="form-group">
+
+                <label for="supabaseUrl">Supabase Project URL</label>
+
+                <input
+                    type="url"
+                    id="supabaseUrl"
+                    placeholder="https://your-project.supabase.co"
+                    autocomplete="url"
+                >
+
+            </div>
+
+
+            <div class="form-group">
+
+                <label for="supabasePublishableKey">
+                    Supabase Publishable Key
+                </label>
+
+                <input
+                    type="text"
+                    id="supabasePublishableKey"
+                    placeholder="Paste your Supabase publishable key"
+                    autocomplete="off"
+                >
+
+            </div>
+
+
+            <!-- NEW SECRET KEY INPUT -->
+
+            <div class="form-group">
+
+                <label for="supabaseSecretKey">
+                    Supabase Secret Key
+                </label>
+
+                <input
+                    type="password"
+                    id="supabaseSecretKey"
+                    placeholder="Enter your Supabase Secret Key"
+                    autocomplete="new-password"
+                    spellcheck="false"
+                >
+
+                <p class="field-help">
+                    This key is required to securely connect your Supabase project.
+                    It will be sent to our secure server for encrypted storage.
+                    It will not be saved in your browser or exposed to your customers.
+                </p>
+
+            </div>
+
+
+            <p class="field-help">
+                Find these details in your Supabase project under Project Settings
+                and API Keys. Use your Publishable Key and Secret Key.
+                Never enter your personal account password.
+            </p>
+
+            <a
+                href="https://supabase.com/dashboard"
+                target="_blank"
+                rel="noopener noreferrer"
+            >
+                Open Supabase Dashboard
+            </a>
+
+        </div>
+
+
+        <!-- EMAILJS -->
+
+        <div class="connection-section">
+
+            <h3>EmailJS Connection</h3>
+
+            <p>
+                EmailJS handles messages sent through your website's contact form.
+            </p>
+
+            <div class="form-group">
+                <label for="emailjsPublicKey">EmailJS Public Key</label>
+                <input type="text" id="emailjsPublicKey" placeholder="Enter your EmailJS Public Key">
+            </div>
+
+            <div class="form-group">
+                <label for="emailjsServiceId">EmailJS Service ID</label>
+                <input type="text" id="emailjsServiceId" placeholder="Enter your EmailJS Service ID">
+            </div>
+
+            <div class="form-group">
+                <label for="emailjsTemplateId">EmailJS Template ID</label>
+                <input type="text" id="emailjsTemplateId" placeholder="Enter your EmailJS Template ID">
+            </div>
+
+            <p class="field-help">
+                You can find these details in your EmailJS account.
+                Use your own EmailJS account for your business.
+            </p>
+
+            <a
+                href="https://dashboard.emailjs.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+            >
+                Open EmailJS Dashboard
+            </a>
+
+        </div>
+
+
+        <!-- RESEND -->
+
+        <div class="connection-section">
+
+            <h3>Customer Email Verification</h3>
+
+            <p>
+                Resend will deliver customer verification and password-reset
+                emails through Supabase.
+            </p>
+
+            <p class="field-help">
+                Resend is connected through your Supabase Authentication SMTP
+                settings. Do not paste your Resend API key or SMTP password
+                into this website.
+            </p>
+
+            <ol class="setup-instructions">
+                <li>Create a Resend account.</li>
+                <li>Add a sending domain that you own.</li>
+                <li>
+                    Follow Resend's instructions to verify your domain
+                    by adding the required DNS records.
+                </li>
+                <li>
+                    Connect Resend to Supabase using the Authentication
+                    SMTP settings.
+                </li>
+                <li>
+                    Enable customer email confirmation in Supabase and
+                    test the verification email.
+                </li>
+            </ol>
+
+            <a
+                href="https://resend.com/signup"
+                target="_blank"
+                rel="noopener noreferrer"
+            >
+                Create a Resend Account
+            </a>
+
+            <p class="field-help">
+                You will need a domain you control for production email sending.
+                A free Vercel website address is not itself a verified sending domain.
+            </p>
+
+        </div>
+
+
+        <div class="save-section service-save-section">
+
+            <button type="button" id="saveServiceSettingsBtn">
+                Save Service Settings
+            </button>
+
+            <p id="serviceSaveMessage"></p>
+
+        </div>
+
+    </section>
+
+</main>
+
+
+<footer>
+    <p>Brew & Co. Website Template</p>
+</footer>
+
+
+<!-- SHARED CONFIGURATION -->
+
+<script src="cafe-config.js"></script>
+<script src="cafe-connection.js"></script>
+
+
+<!-- OWNER ACCESS CHECK -->
+
+<script>
+(async function () {
+    "use strict";
+
+    const loginPage = "owner-login.html";
+
+    try {
+        const connection = window.CafeConnection;
+
+        if (!connection) {
+            throw new Error("The connection system could not load.");
+        }
+
+        if (typeof connection.initialize === "function") {
+            await connection.initialize();
+        }
+
+        if (typeof connection.requireOwner !== "function") {
+            throw new Error("Owner authentication is not available.");
+        }
+
+        await connection.requireOwner();
+
+        document.documentElement.style.visibility = "visible";
+
+    } catch (error) {
+        console.error("Café settings access denied:", error);
+
+        window.location.replace(
+            loginPage + "?redirect=cafe-settings.html"
+        );
+    }
+})();
+</script>
+
+
+<!-- EMAILJS -->
+
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+
+
+<!-- CAFÉ SETTINGS JAVASCRIPT -->
+
+<script src="cafe-settings.js?v=17"></script>
+
+</body>
+</html>
