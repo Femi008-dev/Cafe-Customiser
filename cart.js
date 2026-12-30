@@ -8,6 +8,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const cartItems = document.getElementById("cartItems");
     const subtotalDisplay = document.getElementById("subtotal");
     const totalDisplay = document.getElementById("total");
+    const cartSummary = document.querySelector(".cart-summary");
 
     if (!cartItems || !subtotalDisplay || !totalDisplay) {
         console.error("Cart page elements could not be found.");
@@ -28,7 +29,8 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         try {
-            return JSON.parse(localStorage.getItem("brewCart")) || [];
+            const savedCart = JSON.parse(localStorage.getItem("brewCart"));
+            return Array.isArray(savedCart) ? savedCart : [];
         } catch (error) {
             return [];
         }
@@ -42,9 +44,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // ======================================
 
     function formatPrice(price) {
-
         return `₦${Number(price || 0).toLocaleString("en-NG")}`;
-
     }
 
 
@@ -60,7 +60,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         localStorage.setItem("brewCart", JSON.stringify(cart));
-
     }
 
 
@@ -69,9 +68,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // ======================================
 
     function getProductName(item) {
-
         return item.name || item.drink || "Product";
-
     }
 
 
@@ -120,12 +117,75 @@ document.addEventListener("DOMContentLoaded", () => {
         });
 
         return options.join(" · ");
-
     }
 
 
     // ======================================
-    // 7. DISPLAY CART ITEMS
+    // 7. DISPLAY EMPTY CART
+    // ======================================
+
+    function displayEmptyCart() {
+
+        const emptyContainer = document.createElement("div");
+
+        emptyContainer.className = "empty-cart";
+
+
+        // ICON
+
+        const iconContainer = document.createElement("div");
+
+        iconContainer.className = "empty-cart-icon";
+
+        const icon = document.createElement("i");
+
+        icon.className = "fa-solid fa-bag-shopping";
+
+        iconContainer.appendChild(icon);
+
+
+        // HEADING
+
+        const heading = document.createElement("h2");
+
+        heading.textContent = "Your cart is empty";
+
+
+        // DESCRIPTION
+
+        const description = document.createElement("p");
+
+        description.textContent =
+            "Looks like you haven't added anything to your cart yet. Explore our menu and find something you'll love.";
+
+
+        // BROWSE MENU BUTTON
+
+        const browseButton = document.createElement("a");
+
+        browseButton.className = "browse-menu-btn";
+
+        browseButton.href = "home.html#menu";
+
+        browseButton.textContent = "Browse Our Menu";
+
+
+        // BUILD EMPTY CART
+
+        emptyContainer.appendChild(iconContainer);
+
+        emptyContainer.appendChild(heading);
+
+        emptyContainer.appendChild(description);
+
+        emptyContainer.appendChild(browseButton);
+
+        cartItems.appendChild(emptyContainer);
+    }
+
+
+    // ======================================
+    // 8. DISPLAY CART ITEMS
     // ======================================
 
     function displayCart() {
@@ -139,12 +199,24 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (cart.length === 0) {
 
-            const emptyMessage = document.createElement("p");
+            displayEmptyCart();
 
-            emptyMessage.textContent = "Your cart is empty.";
+            subtotalDisplay.textContent = formatPrice(0);
 
-            cartItems.appendChild(emptyMessage);
+            totalDisplay.textContent = formatPrice(0);
 
+            if (cartSummary) {
+                cartSummary.style.display = "none";
+            }
+
+            return;
+        }
+
+
+        // SHOW SUMMARY WHEN CART HAS PRODUCTS
+
+        if (cartSummary) {
+            cartSummary.style.display = "";
         }
 
 
@@ -259,12 +331,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
                     item.quantity = currentQuantity - 1;
 
-                    item.total = Number(item.price || 0) * item.quantity;
+                    item.total =
+                        Number(item.price || 0) * item.quantity;
 
                     saveCart();
 
                     displayCart();
-
                 }
 
             });
@@ -276,12 +348,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 item.quantity = quantity + 1;
 
-                item.total = Number(item.price || 0) * item.quantity;
+                item.total =
+                    Number(item.price || 0) * item.quantity;
 
                 saveCart();
 
                 displayCart();
-
             });
 
 
@@ -315,7 +387,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
             deleteButton.type = "button";
 
-            deleteButton.setAttribute("aria-label", "Remove product");
+            deleteButton.setAttribute(
+                "aria-label",
+                "Remove product"
+            );
 
 
             const deleteIcon = document.createElement("i");
@@ -332,7 +407,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 saveCart();
 
                 displayCart();
-
             });
 
 
@@ -357,7 +431,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
         // ======================================
-        // 8. UPDATE TOTALS
+        // 9. UPDATE TOTALS
         // ======================================
 
         subtotalDisplay.textContent = formatPrice(subtotal);
@@ -368,7 +442,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
     // ======================================
-    // 9. INITIAL DISPLAY
+    // 10. INITIAL DISPLAY
     // ======================================
 
     displayCart();
