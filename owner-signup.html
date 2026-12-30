@@ -87,7 +87,9 @@
             box-shadow: 0 0 0 3px rgba(128,84,59,.10);
         }
 
-        button {
+        button,
+        .login-button {
+            display: block;
             width: 100%;
             padding: 16px;
             margin-top: 8px;
@@ -98,6 +100,8 @@
             font-size: 15px;
             font-weight: 600;
             cursor: pointer;
+            text-align: center;
+            text-decoration: none;
         }
 
         button:disabled {
@@ -131,6 +135,72 @@
             color: #a18d7c;
             font-size: 12px;
         }
+
+        /* SUCCESS SCREEN */
+
+        .success-screen {
+            text-align: center;
+        }
+
+        .success-icon {
+            width: 75px;
+            height: 75px;
+            margin: 0 auto 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: #edf6ee;
+            color: #39734b;
+            font-size: 36px;
+        }
+
+        .success-screen h2 {
+            color: #39734b;
+            margin-bottom: 14px;
+        }
+
+        .success-screen p {
+            color: #8b7566;
+            font-size: 14px;
+            line-height: 1.8;
+            margin-bottom: 15px;
+        }
+
+        .email-notice {
+            background: #F5EFE5;
+            padding: 18px;
+            border-radius: 10px;
+            margin-top: 20px;
+            text-align: left;
+        }
+
+        .email-notice strong {
+            display: block;
+            color: #493126;
+            margin-bottom: 7px;
+            font-size: 14px;
+        }
+
+        .email-notice span {
+            color: #8b7566;
+            font-size: 13px;
+            line-height: 1.7;
+        }
+
+        .success-screen .login-button {
+            margin-top: 24px;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 32px 22px;
+            }
+        }
     </style>
 
     <script src="cafe-config.js"></script>
@@ -146,88 +216,133 @@
             <p>Business website management</p>
         </div>
 
-        <h2>Create Owner Account</h2>
+        <!-- SIGNUP SECTION -->
 
-        <p class="description">
-            Create your business owner account to manage your
-            website, products, settings and customer orders.
-        </p>
+        <section id="signupSection">
 
-        <form id="ownerSignupForm">
+            <h2>Create Owner Account</h2>
 
-            <div class="form-group">
-                <label for="ownerName">Your Full Name</label>
-                <input
-                    type="text"
-                    id="ownerName"
-                    placeholder="Enter your full name"
-                    autocomplete="name"
-                    required
-                >
+            <p class="description">
+                Create your business owner account to manage your
+                website, products, settings and customer orders.
+            </p>
+
+            <form id="ownerSignupForm">
+
+                <div class="form-group">
+                    <label for="ownerName">Your Full Name</label>
+                    <input
+                        type="text"
+                        id="ownerName"
+                        placeholder="Enter your full name"
+                        autocomplete="name"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="businessName">Business Name</label>
+                    <input
+                        type="text"
+                        id="businessName"
+                        placeholder="Enter your business name"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="ownerEmail">Email Address</label>
+                    <input
+                        type="email"
+                        id="ownerEmail"
+                        placeholder="Enter your email"
+                        autocomplete="email"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="ownerPassword">Password</label>
+                    <input
+                        type="password"
+                        id="ownerPassword"
+                        placeholder="At least 8 characters"
+                        minlength="8"
+                        autocomplete="new-password"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="confirmPassword">Confirm Password</label>
+                    <input
+                        type="password"
+                        id="confirmPassword"
+                        placeholder="Enter your password again"
+                        minlength="8"
+                        autocomplete="new-password"
+                        required
+                    >
+                </div>
+
+                <button type="submit" id="signupButton">
+                    Create Owner Account
+                </button>
+
+                <p
+                    id="signupMessage"
+                    class="message"
+                    role="status"
+                    aria-live="polite"
+                ></p>
+
+            </form>
+
+            <div class="links">
+                Already have an owner account?
+                <a href="owner-login.html">Sign In</a>
             </div>
 
-            <div class="form-group">
-                <label for="businessName">Business Name</label>
-                <input
-                    type="text"
-                    id="businessName"
-                    placeholder="Enter your business name"
-                    required
-                >
+        </section>
+
+        <!-- SUCCESS SECTION -->
+
+        <section id="successSection" class="success-screen" hidden>
+
+            <div class="success-icon">
+                ✓
             </div>
 
-            <div class="form-group">
-                <label for="ownerEmail">Email Address</label>
-                <input
-                    type="email"
-                    id="ownerEmail"
-                    placeholder="Enter your email"
-                    autocomplete="email"
-                    required
-                >
+            <h2>Account Created Successfully!</h2>
+
+            <p>
+                Welcome to Café Customiser! Your owner account
+                has been created successfully.
+            </p>
+
+            <div class="email-notice">
+
+                <strong>Check your email inbox</strong>
+
+                <span>
+                    We've sent you an email confirmation link.
+                    Please open your email and click the link
+                    to confirm your account.
+                </span>
+
             </div>
 
-            <div class="form-group">
-                <label for="ownerPassword">Password</label>
-                <input
-                    type="password"
-                    id="ownerPassword"
-                    placeholder="At least 8 characters"
-                    minlength="8"
-                    autocomplete="new-password"
-                    required
-                >
-            </div>
+            <p style="margin-top: 18px;">
+                After confirming your email, you'll be taken
+                to the Owner Login page. Sign in to access
+                your dashboard.
+            </p>
 
-            <div class="form-group">
-                <label for="confirmPassword">Confirm Password</label>
-                <input
-                    type="password"
-                    id="confirmPassword"
-                    placeholder="Enter your password again"
-                    minlength="8"
-                    autocomplete="new-password"
-                    required
-                >
-            </div>
+            <a href="owner-login.html" class="login-button">
+                Go to Owner Login
+            </a>
 
-            <button type="submit" id="signupButton">
-                Create Owner Account
-            </button>
-
-            <p
-                id="signupMessage"
-                class="message"
-                role="status"
-                aria-live="polite"
-            ></p>
-
-        </form>
-
-        <div class="links">
-            Already have an owner account?
-            <a href="owner-login.html">Sign In</a>
-        </div>
+        </section>
 
         <div class="footer">
             © 2026 Café Customiser. All rights reserved.
@@ -244,6 +359,12 @@
             const button = document.getElementById("signupButton");
             const message = document.getElementById("signupMessage");
 
+            const signupSection =
+                document.getElementById("signupSection");
+
+            const successSection =
+                document.getElementById("successSection");
+
             const connection = window.CafeConnection;
 
             function showMessage(text, color) {
@@ -253,16 +374,23 @@
 
             function setLoading(loading) {
                 button.disabled = loading;
+
                 button.textContent = loading
                     ? "Creating account..."
                     : "Create Owner Account";
+            }
+
+            function showSuccessScreen() {
+                signupSection.hidden = true;
+                successSection.hidden = false;
+                window.scrollTo(0, 0);
             }
 
             if (!connection ||
                 typeof connection.getSupabase !== "function") {
 
                 showMessage(
-                    "The platform connection could not load. Please refresh the page.",
+                    "The platform connection could not load. Please refresh.",
                     "#b42318"
                 );
 
@@ -336,11 +464,15 @@
                 }
 
                 setLoading(true);
-                showMessage("Creating your owner account...", "#967b68");
+
+                showMessage(
+                    "Creating your owner account...",
+                    "#967b68"
+                );
 
                 try {
 
-                    // Café Customiser platform authentication.
+                    // Use Café Customiser's platform Supabase.
                     const client = await connection.getSupabase();
 
                     if (!client) {
@@ -349,7 +481,7 @@
                         );
                     }
 
-                    // Always redirect to the deployed website.
+                    // Always use the deployed confirmation URL.
                     const redirectUrl =
                         "https://cafe-customiser.vercel.app/owner-login.html?confirmed=1";
 
@@ -377,10 +509,12 @@
                         throw error;
                     }
 
+                    // If Supabase returns a session immediately,
+                    // email confirmation is not required.
                     if (data.session) {
 
                         showMessage(
-                            "Your account has been created successfully. Opening your dashboard...",
+                            "Your account has been created. Opening your dashboard...",
                             "#39734b"
                         );
 
@@ -388,20 +522,14 @@
                         return;
                     }
 
-                    if (data.user && data.user.identities &&
-                        data.user.identities.length === 0) {
-
+                    // Otherwise, show the email confirmation screen.
+                    if (data.user) {
+                        showSuccessScreen();
+                    } else {
                         throw new Error(
-                            "An account with this email may already exist. Please sign in instead."
+                            "Supabase did not return an account. Please try again."
                         );
                     }
-
-                    showMessage(
-                        "Your owner account has been created! Please check your email inbox (and spam folder) and click the confirmation link. You will be taken to the Owner Login page after confirming your email.",
-                        "#39734b"
-                    );
-
-                    form.reset();
 
                 } catch (error) {
 
