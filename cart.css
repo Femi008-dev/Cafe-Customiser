@@ -598,3 +598,141 @@ body {
     }
 
 }
+
+
+/* =====================================
+   EMPTY CART DESIGN
+===================================== */
+
+.empty-cart {
+    width: 100%;
+    max-width: 600px;
+    margin: 55px auto;
+    padding: 55px 25px;
+    background-color: #FFF9F2;
+    border: 1px solid #EADBCB;
+    border-radius: 24px;
+    box-shadow: 0 8px 25px rgba(73, 49, 38, 0.06);
+    text-align: center;
+}
+
+.empty-cart-icon {
+    width: 95px;
+    height: 95px;
+    margin: 0 auto 25px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #F5EFE5;
+    border-radius: 50%;
+    color: #713D25;
+    font-size: 42px;
+}
+
+.empty-cart h2 {
+    color: #493126;
+    font-size: 25px;
+    font-weight: 700;
+    margin-bottom: 12px;
+}
+
+.empty-cart p {
+    max-width: 380px;
+    margin: 0 auto 25px;
+    color: #A67C5B;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.empty-cart .browse-menu-btn {
+    display: inline-block;
+    padding: 14px 28px;
+    background-color: #713D25;
+    color: #FFF9F2;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 700;
+    border-radius: 12px;
+    transition: 0.3s ease;
+}
+
+.empty-cart .browse-menu-btn:hover {
+    background-color: #8B5638;
+    transform: translateY(-2px);
+}
+
+/* TABLET */
+
+@media (min-width: 601px) {
+    .empty-cart {
+        margin: 70px auto;
+        padding: 65px 35px;
+    }
+
+    .empty-cart h2 {
+        font-size: 29px;
+    }
+
+    .empty-cart p {
+        font-size: 15px;
+    }
+}
+
+/* LAPTOP */
+
+@media (min-width: 901px) {
+    .empty-cart {
+        margin: 85px auto;
+        padding: 75px 40px;
+    }
+
+    .empty-cart-icon {
+        width: 110px;
+        height: 110px;
+        font-size: 48px;
+    }
+
+    .empty-cart h2 {
+        font-size: 32px;
+    }
+}
+
+/* SMALL PHONES */
+
+@media (max-width: 480px) {
+    .empty-cart {
+        margin: 35px auto;
+        padding: 45px 18px;
+        border-radius: 19px;
+    }
+
+    .empty-cart-icon {
+        width: 78px;
+        height: 78px;
+        font-size: 35px;
+        margin-bottom: 20px;
+    }
+
+    .empty-cart h2 {
+        font-size: 22px;
+    }
+
+    .empty-cart p {
+        font-size: 13px;
+    }
+
+    .empty-cart .browse-menu-btn {
+        padding: 13px 23px;
+        font-size: 13px;
+    }
+}
+
+.cart-container {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.cart-summary {
+    display: block;
+}
