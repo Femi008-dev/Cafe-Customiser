@@ -17,7 +17,41 @@
     <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-    <script src="brew.js?v=12" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+    window.addEventListener("DOMContentLoaded", function () {
+
+        const savedSettings =
+            localStorage.getItem("cafeSettingsDraft");
+
+        const savedProducts =
+            localStorage.getItem("cafeProductsDraft");
+
+        let businessName = "Not found";
+
+        try {
+            if (savedSettings) {
+                businessName =
+                    JSON.parse(savedSettings).businessName || "Empty";
+            }
+        } catch (error) {
+            businessName = "Invalid saved data";
+        }
+
+        alert(
+            "STORAGE TEST\n\n" +
+            "Settings saved: " +
+            (savedSettings !== null ? "YES" : "NO") +
+            "\nProducts saved: " +
+            (savedProducts !== null ? "YES" : "NO") +
+            "\nBusiness name: " + businessName
+        );
+
+    });
+</script>
+
+<script src="brew.js?v=12" defer></script>
 </head>
 
 <body>
