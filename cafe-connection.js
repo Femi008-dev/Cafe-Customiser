@@ -8,6 +8,7 @@
 
    LOCAL MODE:
    - Business data stays in browser storage.
+   - Local Mode is the default.
 
    SUPABASE OAUTH:
    - Owner authorises Café Customiser.
@@ -16,11 +17,13 @@
 
    PUBLIC MODE:
    - Uses cafe-data-gateway.
+   - Gateway must respond successfully.
    - Local data is checked before migration.
-   - Existing remote data is protected from
-     accidental overwriting.
+   - Existing remote data is protected.
 
    IMPORTANT:
+   - Logging out never deletes business settings
+     or products.
    - Customer authentication is separate.
    - Public customer order submission is not
      implemented in this connection system yet.
@@ -250,9 +253,6 @@
         return platformClient;
     }
 
-    // Owner authentication uses the PLATFORM
-    // Supabase project, not the buyer's project.
-
     async function getSupabase() {
         return await getPlatformSupabase();
     }
@@ -286,17 +286,6 @@
                 mode: getMode()
             };
         }
-
-        /*
-         * Current platform rule:
-         * Accounts registered through the
-         * owner registration flow are platform
-         * business-owner accounts.
-         *
-         * A proper server-controlled owner
-         * permission system should be added
-         * before opening registration publicly.
-         */
 
         return {
             authenticated: true,
@@ -387,11 +376,12 @@
             connected: false,
             project: null,
             message: "Checking your Supabase connection...",
-            error: null
+            error: null,
+            migration: "checking"
         });
 
-        // Login must still succeed even if the
-        // buyer's Supabase connection is unavailable.
+        // Login succeeds even if the optional
+        // buyer Supabase connection is unavailable.
         await refreshConnectionMode();
 
         return data;
@@ -405,6 +395,8 @@
 
         if (error) throw error;
 
+        // Reset connection mode only.
+        // DO NOT delete business settings/products.
         currentMode = "local";
         initializationPromise = null;
 
@@ -554,8 +546,6 @@
         const selectedProject =
             data.selected_project || data;
 
-        // The project is selected on the server.
-        // Now check and migrate the business data.
         await refreshConnectionMode();
 
         return selectedProject;
@@ -657,15 +647,8 @@
             projectRef
         );
 
-        if (
-            localStorage.getItem(migrationKey) ===
-            "complete"
-        ) {
-            return {
-                migrated: false,
-                message: "Your local data was already migrated."
-            };
-        }
+        // Preserve and inspect browser data first.
+        // Never remove these records during migration.
 
         const hasLocalSettings = hasStorage(
             STORAGE_KEYS.settings
@@ -674,21 +657,6 @@
         const hasLocalProducts = hasStorage(
             STORAGE_KEYS.products
         );
-
-        if (
-            !hasLocalSettings &&
-            !hasLocalProducts
-        ) {
-            localStorage.setItem(
-                migrationKey,
-                "complete"
-            );
-
-            return {
-                migrated: false,
-                message: "There is no local data to migrate."
-            };
-        }
 
         const localSettings = readStorage(
             STORAGE_KEYS.settings,
@@ -702,23 +670,17 @@
 
         if (!isPlainObject(localSettings)) {
             throw new Error(
-                "Your local business settings could not be migrated safely."
+                "Your local business settings could not be checked safely."
             );
         }
 
         if (!Array.isArray(localProducts)) {
             throw new Error(
-                "Your local products could not be migrated safely."
+                "Your local products could not be checked safely."
             );
         }
 
-        /*
-         * IMPORTANT:
-         * Check the remote project first.
-         * Never blindly overwrite existing
-         * business data with browser data.
-         */
-
+        // Check that the selected project is reachable.
         const remoteSettingsResult =
             await invokeGateway("get_settings");
 
@@ -733,45 +695,67 @@
                 ? remoteProductsResult.products
                 : [];
 
-        const remoteAlreadyHasData =
+        const remoteHasData =
             hasObjectContent(remoteSettings) ||
             remoteProducts.length > 0;
 
-        if (remoteAlreadyHasData) {
-            /*
-             * Do not overwrite existing remote data.
-             * Keep the local browser data intact.
-             *
-             * The owner can decide how to reconcile
-             * the two copies in a later migration tool.
-             */
+        // Protect existing remote data.
+        if (remoteHasData) {
+            localStorage.setItem(
+                migrationKey,
+                "complete"
+            );
 
             return {
                 migrated: false,
                 conflict: true,
                 message:
-                    "Your selected Supabase project already contains business data. Your existing remote data was protected, and your local copy was left unchanged."
+                    "Your Supabase project already contains business data. Your browser copy has been preserved."
             };
         }
 
-        // Save local settings first.
-        await invokeGateway(
-            "save_settings",
-            {
-                settings: localSettings
-            }
-        );
+        const localHasData =
+            hasObjectContent(localSettings) ||
+            localProducts.length > 0;
 
-        // Then save local products.
-        await invokeGateway(
-            "save_products",
-            {
-                products: localProducts
-            }
-        );
+        // Do not permanently mark an empty browser
+        // as migrated. The owner may add data later.
+        if (!localHasData) {
+            return {
+                migrated: false,
+                conflict: false,
+                message:
+                    "Your Supabase project is connected. No existing browser data needs migrating."
+            };
+        }
 
-        // Mark migration complete only after
-        // both save operations succeed.
+        // Transfer local settings if available.
+        if (
+            hasLocalSettings &&
+            hasObjectContent(localSettings)
+        ) {
+            await invokeGateway(
+                "save_settings",
+                {
+                    settings: localSettings
+                }
+            );
+        }
+
+        // Transfer local products if available.
+        if (
+            hasLocalProducts &&
+            localProducts.length > 0
+        ) {
+            await invokeGateway(
+                "save_products",
+                {
+                    products: localProducts
+                }
+            );
+        }
+
+        // Mark complete only after successful saves.
         localStorage.setItem(
             migrationKey,
             "complete"
@@ -781,7 +765,7 @@
             migrated: true,
             conflict: false,
             message:
-                "Your local business settings and products have been migrated."
+                "Your browser settings and products have been transferred to Supabase."
         };
     }
 
@@ -790,31 +774,36 @@
     // ==========================================
 
     async function refreshConnectionMode() {
+        // Always begin in Local Mode.
         currentMode = "local";
 
         setConnectionStatus({
             connected: false,
             project: null,
-            message: "Using Local Mode.",
+            message:
+                "Your business data is stored in this browser.",
             error: null,
             migration: "checking"
         });
 
-        const user = await getCurrentUser();
-
-        if (!user) {
-            setConnectionStatus({
-                connected: false,
-                project: null,
-                message: "Please log in to connect your business project.",
-                error: null,
-                migration: "not_started"
-            });
-
-            return "local";
-        }
-
         try {
+            const user = await getCurrentUser();
+
+            if (!user) {
+                setConnectionStatus({
+                    connected: false,
+                    project: null,
+                    message:
+                        "Please log in to configure your business.",
+                    error: null,
+                    migration: "not_started"
+                });
+
+                return "local";
+            }
+
+            // Check whether a buyer project has
+            // actually been selected.
             const data = await invokeOAuth({
                 action: "list_projects"
             });
@@ -822,6 +811,7 @@
             const selectedProject =
                 data.selected_project || null;
 
+            // No selected project = Local Mode.
             if (
                 !selectedProject ||
                 !selectedProject.ref
@@ -832,7 +822,7 @@
                     connected: false,
                     project: null,
                     message:
-                        "No Supabase project has been selected. Your business data is stored locally.",
+                        "No Supabase project is connected. Your business data is stored in this browser.",
                     error: null,
                     migration: "not_started"
                 });
@@ -854,19 +844,21 @@
                 connected: false,
                 project: selectedProject,
                 message:
-                    "Your Supabase project was found. Checking your business data...",
+                    "Checking your selected Supabase project...",
                 error: null,
                 migration: "checking"
             });
 
+            // Verify gateway access and safely
+            // migrate browser data if appropriate.
             const migrationResult =
                 await migrateLocalData(
                     user.id,
                     selectedProject.ref
                 );
 
-            // Only enable Public Mode after
-            // the connection and migration checks.
+            // Enable Public Mode only after the
+            // gateway checks have succeeded.
             currentMode = "public";
 
             setConnectionStatus({
@@ -885,17 +877,21 @@
 
         } catch (error) {
             console.error(
-                "Public Mode connection check failed:",
+                "Connection check failed. Using Local Mode:",
                 error
             );
 
+            // Any connection failure returns
+            // the system to browser storage.
             currentMode = "local";
 
             setConnectionStatus({
                 connected: false,
+                project: null,
                 message:
-                    "Your Supabase project could not be fully connected. Your business data remains in Local Mode.",
-                error: error.message ||
+                    "Supabase is unavailable. Your business data will use browser storage.",
+                error:
+                    error.message ||
                     "The connection could not be completed.",
                 migration: "failed"
             });
@@ -916,6 +912,7 @@
         initializationPromise = (async function () {
             await getPlatformSupabase();
 
+            // Local Mode is the starting point.
             currentMode = "local";
 
             const user = await getCurrentUser();
@@ -947,6 +944,7 @@
 
             setConnectionStatus({
                 connected: false,
+                project: null,
                 message:
                     "The platform connection could not be initialised.",
                 error: error.message,
