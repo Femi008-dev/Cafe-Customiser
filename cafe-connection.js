@@ -1,3 +1,4 @@
+
 /* ============================================
    CAFE CUSTOMISER
    SHARED CONNECTION & AUTHENTICATION SYSTEM
@@ -5,12 +6,16 @@
    LOCAL MODE:
    - IndexedDB is the primary storage for
      business settings and products.
-   - localStorage remains as a compatibility
-     backup for existing website pages.
+   - localStorage remains a compatibility backup.
 
    PUBLIC MODE:
    - Uses cafe-data-gateway.
    - Existing remote data is protected.
+
+   BUSINESS ID:
+   - Created through the owner gateway.
+   - Permanently linked to the existing owner.
+   - Preserved when business settings change.
 
    IMPORTANT:
    - Logging out never deletes business data.
@@ -139,7 +144,6 @@
                     return;
                 }
 
-                // Recover older data from localStorage.
                 const oldData = readStorage(key, fallback);
 
                 resolve(oldData);
@@ -171,7 +175,6 @@
 
             transaction.oncomplete = () => {
 
-                // Keep compatibility with existing pages.
                 try {
                     localStorage.setItem(
                         key,
@@ -810,7 +813,6 @@
 
     async function migrateLocalData(ownerId, projectRef) {
 
-        // Read the primary IndexedDB copy first.
         const localSettings = await readPersistentStorage(
             STORAGE_KEYS.settings,
             {}
@@ -1090,7 +1092,7 @@
     }
 
     // ==========================================
-    // 13. BUSINESS SETTINGS
+    // 13. BUSINESS SETTINGS + BUSINESS ID
     // ==========================================
 
     async function getSettings() {
@@ -1124,20 +1126,81 @@
             throw new Error("Invalid business settings.");
         }
 
+        const businessName = String(
+            settings.businessName || ""
+        ).trim();
+
+        if (!businessName) {
+            throw new Error(
+                "Please enter your business name before saving."
+            );
+        }
+
+        /*
+         * FIRST:
+         * Ask the owner gateway to create or retrieve
+         * this owner's permanent Business ID.
+         *
+         * This works in both Local Mode and Public Mode.
+         */
+
+        const businessResult = await invokeGateway(
+            "get_or_create_business",
+            {
+                businessName
+            }
+        );
+
+        const businessId =
+            businessResult?.business?.businessId;
+
+        if (!businessId) {
+            throw new Error(
+                "Your Business ID could not be created. Please try saving again."
+            );
+        }
+
+        /*
+         * Attach the permanent Business ID to
+         * the business settings.
+         */
+
+        const updatedSettings = {
+            ...settings,
+            businessId
+        };
+
+        /*
+         * LOCAL MODE:
+         * Save the settings and Business ID
+         * to IndexedDB and localStorage backup.
+         */
+
         if (isLocalMode()) {
 
             return await writePersistentStorage(
                 STORAGE_KEYS.settings,
-                settings
+                updatedSettings
             );
         }
 
+        /*
+         * PUBLIC MODE:
+         * Save the settings and Business ID
+         * to the buyer's connected Supabase project.
+         */
+
         const result = await callPublicGateway(
             "save_settings",
-            { settings }
+            {
+                settings: updatedSettings
+            }
         );
 
-        return result.settings || settings;
+        return {
+            ...(result.settings || updatedSettings),
+            businessId
+        };
     }
 
     // ==========================================
