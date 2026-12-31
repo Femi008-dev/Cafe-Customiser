@@ -1,6 +1,7 @@
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -231,86 +232,139 @@
 
     <script src="cafe-config.js"></script>
     <script src="cafe-connection.js"></script>
+
 </head>
 
 <body>
 
     <header class="topbar">
-        <div class="brand">Café Customiser</div>
 
-        <button class="logout-button" id="logoutButton" type="button">
+        <div class="brand">
+            Café Customiser
+        </div>
+
+        <button
+            class="logout-button"
+            id="logoutButton"
+            type="button"
+        >
             Log Out
         </button>
+
     </header>
 
     <main class="dashboard">
 
         <section class="welcome-section">
-            <h1 id="welcomeHeading">Welcome back!</h1>
+
+            <h1 id="welcomeHeading">
+                Welcome back!
+            </h1>
 
             <p>
                 Manage your business website, products,
                 customer orders and services from one place.
             </p>
+
         </section>
 
         <section class="business-card">
+
             <p>YOUR BUSINESS</p>
-            <h2 id="businessNameDisplay">My Business</h2>
+
+            <h2 id="businessNameDisplay">
+                My Business
+            </h2>
+
         </section>
 
-        <h2 class="section-heading">Manage Your Business</h2>
+        <h2 class="section-heading">
+            Manage Your Business
+        </h2>
 
         <section class="dashboard-grid">
 
             <a href="cafe-settings.html" class="dashboard-card">
+
                 <div class="card-icon">⚙</div>
+
                 <h3>Website Settings</h3>
+
                 <p>
                     Manage your business name, logo,
                     homepage and products.
                 </p>
-                <span class="card-link">Manage Website →</span>
+
+                <span class="card-link">
+                    Manage Website →
+                </span>
+
             </a>
 
             <a href="orders-dashboard.html" class="dashboard-card">
+
                 <div class="card-icon">🛍</div>
+
                 <h3>Orders Dashboard</h3>
+
                 <p>
                     View customer orders, manage purchases
                     and update order statuses.
                 </p>
-                <span class="card-link">View Orders →</span>
+
+                <span class="card-link">
+                    View Orders →
+                </span>
+
             </a>
 
             <a href="cafe-settings.html#services" class="dashboard-card">
+
                 <div class="card-icon">🔌</div>
+
                 <h3>Connect Services</h3>
+
                 <p>
                     Configure your Supabase project,
                     EmailJS and email services.
                 </p>
-                <span class="card-link">Configure Services →</span>
+
+                <span class="card-link">
+                    Configure Services →
+                </span>
+
             </a>
 
             <a href="home.html" class="dashboard-card">
+
                 <div class="card-icon">🌐</div>
+
                 <h3>My Website</h3>
+
                 <p>
                     Preview your customer-facing website
                     and check your business homepage.
                 </p>
-                <span class="card-link">View Website →</span>
+
+                <span class="card-link">
+                    View Website →
+                </span>
+
             </a>
 
         </section>
 
         <section class="status-section">
+
             <h3>Website Setup Status</h3>
 
             <p id="setupDescription"></p>
 
-            <span class="status-label" id="setupStatus"></span>
+            <span
+                class="status-label"
+                id="setupStatus"
+            ></span>
+
         </section>
 
     </main>
@@ -320,85 +374,72 @@
     </footer>
 
     <script>
-        document.addEventListener("DOMContentLoaded", async function () {
 
-            "use strict";
+        document.addEventListener(
+            "DOMContentLoaded",
+            async function () {
 
-            const connection = window.CafeConnection;
+                "use strict";
 
-            const welcomeHeading =
-                document.getElementById("welcomeHeading");
+                const connection =
+                    window.CafeConnection;
 
-            const businessNameDisplay =
-                document.getElementById("businessNameDisplay");
+                const welcomeHeading =
+                    document.getElementById("welcomeHeading");
 
-            const setupStatus =
-                document.getElementById("setupStatus");
+                const businessNameDisplay =
+                    document.getElementById("businessNameDisplay");
 
-            const setupDescription =
-                document.getElementById("setupDescription");
+                const setupStatus =
+                    document.getElementById("setupStatus");
 
-            const logoutButton =
-                document.getElementById("logoutButton");
+                const setupDescription =
+                    document.getElementById("setupDescription");
 
-            let currentMode = "local";
+                const logoutButton =
+                    document.getElementById("logoutButton");
 
-            function redirectToLogin() {
-                window.location.replace("owner-login.html");
-            }
+                let isLoggingOut = false;
 
-            try {
+                // =================================
+                // REDIRECT TO LOGIN
+                // =================================
 
-                if (!connection) {
-                    throw new Error(
-                        "The website connection system could not load."
+                function redirectToLogin() {
+
+                    window.location.replace(
+                        "owner-login.html"
                     );
-                }
-
-                currentMode = connection.isPublicMode()
-                    ? "public"
-                    : "local";
-
-                let settings = {};
-                let ownerName = "Owner";
-
-                // =====================================
-                // LOCAL PREVIEW MODE
-                // =====================================
-
-                if (currentMode === "local") {
-
-                    settings =
-                        connection.getLocalSettings() || {};
-
-                    ownerName =
-                        localStorage.getItem("ownerName") ||
-                        "Owner";
-
-                    setupStatus.textContent =
-                        "Local preview mode";
-
-                    setupDescription.textContent =
-                        "Your website changes are currently saved " +
-                        "in this browser. Connect and configure your " +
-                        "own services before publishing your website.";
 
                 }
 
-                // =====================================
-                // PUBLIC SUPABASE MODE
-                // =====================================
+                // =================================
+                // INITIALISE DASHBOARD
+                // =================================
 
-                else {
+                try {
 
+                    if (!connection) {
+
+                        throw new Error(
+                            "The connection system could not load."
+                        );
+
+                    }
+
+                    // Always initialize first.
                     await connection.initialize();
 
+                    // Verify owner session in both modes.
                     const user =
                         await connection.getCurrentUser();
 
                     if (!user) {
+
                         redirectToLogin();
+
                         return;
+
                     }
 
                     const isOwner =
@@ -409,117 +450,136 @@
                         await connection.signOut();
 
                         redirectToLogin();
+
                         return;
+
                     }
+
+                    // Get actual connection mode.
+                    const currentMode =
+                        connection.getMode();
+
+                    // Load saved business settings.
+                    const settings =
+                        await connection.getSettings() || {};
 
                     const metadata =
                         user.user_metadata || {};
 
-                    ownerName =
+                    const ownerName =
                         metadata.full_name || "Owner";
 
-                    settings =
-                        await connection.getSettings() || {};
+                    const businessName =
+                        settings.businessName ||
+                        localStorage.getItem("ownerBusinessName") ||
+                        "My Business";
 
-                    setupStatus.textContent =
-                        "Public mode selected";
+                    // Display owner information.
+                    welcomeHeading.textContent =
+                        "Welcome back, " + ownerName + "!";
 
-                    setupDescription.textContent =
-                        "Your website is configured for public mode. " +
-                        "Complete your database security and service " +
-                        "setup before accepting real customer orders.";
-                }
+                    businessNameDisplay.textContent =
+                        businessName;
 
-                // =====================================
-                // DISPLAY DASHBOARD INFORMATION
-                // =====================================
+                    // Display connection status.
+                    if (currentMode === "public") {
 
-                welcomeHeading.textContent =
-                    "Welcome back, " + ownerName + "!";
+                        setupStatus.textContent =
+                            "Public mode selected";
 
-                const businessName =
-                    settings.businessName ||
-                    localStorage.getItem("ownerBusinessName") ||
-                    "My Business";
+                        setupDescription.textContent =
+                            "Your business data is connected to your selected Supabase project.";
 
-                businessNameDisplay.textContent =
-                    businessName;
+                    } else {
 
-                // Reveal only after the required checks.
-                document.body.classList.add("ready");
+                        setupStatus.textContent =
+                            "Local preview mode";
 
-            } catch (error) {
+                        setupDescription.textContent =
+                            "Your business information is stored in this browser. Connect your own Supabase project when you're ready.";
 
-                console.error(
-                    "Dashboard loading error:",
-                    error
-                );
+                    }
 
-                if (currentMode === "public") {
+                    // Reveal dashboard.
+                    document.body.classList.add("ready");
+
+                } catch (error) {
+
+                    console.error(
+                        "Dashboard loading error:",
+                        error
+                    );
 
                     alert(
-                        "We couldn't verify your owner account. " +
-                        "Please log in again."
+                        "We couldn't load your dashboard: " +
+                        (error.message || "Please try again.")
                     );
 
                     redirectToLogin();
 
-                } else {
-
-                    alert(
-                        "The dashboard couldn't load. " +
-                        "Please check your website connection files."
-                    );
+                    return;
 
                 }
 
-                return;
-            }
+                // =================================
+                // LOG OUT
+                // =================================
 
-            // =====================================
-            // LOG OUT
-            // =====================================
+                logoutButton.addEventListener(
+                    "click",
+                    async function () {
 
-            logoutButton.addEventListener(
-                "click",
-                async function () {
+                        if (isLoggingOut) return;
 
-                    logoutButton.disabled = true;
-                    logoutButton.textContent = "Logging out...";
+                        isLoggingOut = true;
 
-                    try {
+                        logoutButton.disabled = true;
 
-                        if (currentMode === "public") {
+                        logoutButton.textContent =
+                            "Logging out...";
+
+                        try {
+
+                            // Always sign out from
+                            // platform Supabase.
                             await connection.signOut();
+
+                            // IMPORTANT:
+                            // Never delete business settings.
+                            // Never delete business products.
+                            // Never clear localStorage.
+
+                            window.location.replace(
+                                "owner-login.html"
+                            );
+
+                        } catch (error) {
+
+                            console.error(
+                                "Logout error:",
+                                error
+                            );
+
+                            alert(
+                                "Logout failed: " +
+                                (error.message || "Please try again.")
+                            );
+
+                            isLoggingOut = false;
+
+                            logoutButton.disabled = false;
+
+                            logoutButton.textContent =
+                                "Log Out";
+
                         }
 
-                        localStorage.removeItem("ownerName");
-                        localStorage.removeItem("ownerBusinessName");
-
-                        if (currentMode === "public") {
-                            window.location.replace("owner-login.html");
-                        } else {
-                            window.location.reload();
-                        }
-
-                    } catch (error) {
-
-                        console.error(
-                            "Logout error:",
-                            error
-                        );
-
-                        alert(
-                            "We couldn't log you out. Please try again."
-                        );
-
-                        logoutButton.disabled = false;
-                        logoutButton.textContent = "Log Out";
                     }
-                }
-            );
+                );
 
-        });
+            }
+        );
+
     </script>
 
 </body>
