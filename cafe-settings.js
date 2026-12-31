@@ -1,4 +1,3 @@
-
 document.addEventListener("DOMContentLoaded", async () => {
 
     "use strict";
@@ -9,7 +8,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const SETTINGS_KEY = "cafeSettingsDraft";
     const PRODUCTS_KEY = "cafeProductsDraft";
-    const SERVICE_SETTINGS_KEY = "cafeServiceSettingsDraft";
 
     const connection = window.CafeConnection;
 
@@ -93,14 +91,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
-    function readServiceDraft() {
-        return readPermanentStorage(SERVICE_SETTINGS_KEY, {});
-    }
-
-    function saveServiceDraft(data) {
-        return savePermanentStorage(SERVICE_SETTINGS_KEY, data);
-    }
-
     // ==========================================
     // 3. LOAD SETTINGS AND PRODUCTS
     // ==========================================
@@ -129,6 +119,7 @@ document.addEventListener("DOMContentLoaded", async () => {
          * Do not overwrite an existing local backup with
          * empty data.
          */
+
         const existingLocalSettings =
             readPermanentStorage(SETTINGS_KEY, null);
 
@@ -238,13 +229,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const supabaseProjectSelect = getElement("supabaseProjectSelect");
     const selectSupabaseProjectBtn = getElement("selectSupabaseProjectBtn");
     const supabaseOAuthMessage = getElement("supabaseOAuthMessage");
-
-    const emailjsPublicKey = getElement("emailjsPublicKey");
-    const emailjsServiceId = getElement("emailjsServiceId");
-    const emailjsTemplateId = getElement("emailjsTemplateId");
-
-    const saveServiceSettingsBtn = getElement("saveServiceSettingsBtn");
-    const serviceSaveMessage = getElement("serviceSaveMessage");
 
     let availableSupabaseProjects = [];
     let selectedSupabaseProject = null;
@@ -537,77 +521,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 12. RESTORE EMAILJS SETTINGS
-    // ==========================================
-
-    function restoreServiceSettings() {
-
-        const serviceDraft = readServiceDraft();
-
-        setValue("emailjsPublicKey", serviceDraft.emailjsPublicKey);
-        setValue("emailjsServiceId", serviceDraft.emailjsServiceId);
-        setValue("emailjsTemplateId", serviceDraft.emailjsTemplateId);
-    }
-
-    // ==========================================
-    // 13. SAVE EMAILJS SETTINGS
-    // ==========================================
-
-    if (saveServiceSettingsBtn) {
-
-        saveServiceSettingsBtn.addEventListener("click", () => {
-
-            const publicKey = getValue("emailjsPublicKey");
-            const serviceId = getValue("emailjsServiceId");
-            const templateId = getValue("emailjsTemplateId");
-
-            const hasAnyEmailDetails =
-                publicKey || serviceId || templateId;
-
-            if (
-                hasAnyEmailDetails &&
-                (!publicKey || !serviceId || !templateId)
-            ) {
-                showMessage(
-                    serviceSaveMessage,
-                    "Please complete all three EmailJS fields.",
-                    "#B13D32"
-                );
-                return;
-            }
-
-            const serviceSettings = {
-                ...readServiceDraft(),
-                emailjsPublicKey: publicKey,
-                emailjsServiceId: serviceId,
-                emailjsTemplateId: templateId
-            };
-
-            try {
-
-                saveServiceDraft(serviceSettings);
-
-                showMessage(
-                    serviceSaveMessage,
-                    "Your EmailJS settings have been saved successfully.",
-                    "#477A45"
-                );
-
-            } catch (error) {
-
-                console.error("EmailJS settings save failed:", error);
-
-                showMessage(
-                    serviceSaveMessage,
-                    error.message,
-                    "#B13D32"
-                );
-            }
-        });
-    }
-
-    // ==========================================
-    // 14. HOMEPAGE CONTENT
+    // 12. HOMEPAGE CONTENT
     // ==========================================
 
     const homepageFields = [
@@ -633,7 +547,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 15. IMAGE UPLOAD
+    // 13. IMAGE UPLOAD
     // ==========================================
 
     function handleImageUpload(input, callback, maxSize, errorMessage) {
@@ -671,7 +585,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 16. HERO IMAGE
+    // 14. HERO IMAGE
     // ==========================================
 
     const heroImage = getElement("heroImage");
@@ -704,7 +618,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     );
 
     // ==========================================
-    // 17. RESTORE BUSINESS INFORMATION
+    // 15. RESTORE BUSINESS INFORMATION
     // ==========================================
 
     setValue("businessName", settings.businessName);
@@ -719,7 +633,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     setValue("deliveryFee", settings.deliveryFee ?? "");
 
     // ==========================================
-    // 18. BUSINESS LOGO
+    // 16. BUSINESS LOGO
     // ==========================================
 
     function displayLogo(image) {
@@ -759,7 +673,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     );
 
     // ==========================================
-    // 19. SAVE MAIN WEBSITE SETTINGS
+    // 17. SAVE MAIN WEBSITE SETTINGS
     // ==========================================
 
     if (saveSettingsBtn) {
@@ -884,7 +798,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 20. PRODUCT MANAGER ELEMENTS
+    // 18. PRODUCT MANAGER ELEMENTS
     // ==========================================
 
     const addProductBtn = getElement("addProductBtn");
@@ -916,7 +830,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const addGroupButton = getElement("addCustomisationGroupBtn");
 
     // ==========================================
-    // 21. PRICING DISPLAY
+    // 19. PRICING DISPLAY
     // ==========================================
 
     function updatePricingDisplay() {
@@ -939,7 +853,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     updatePricingDisplay();
 
     // ==========================================
-    // 22. CUSTOMISATION STYLES
+    // 20. CUSTOMISATION STYLES
     // ==========================================
 
     const customisationStyles = document.createElement("style");
@@ -1098,7 +1012,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.head.appendChild(customisationStyles);
 
     // ==========================================
-    // 23. CREATE CUSTOMISATION OPTION
+    // 21. CREATE CUSTOMISATION OPTION
     // ==========================================
 
     function createCustomisationOption(option = {}) {
@@ -1177,7 +1091,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 24. CREATE CUSTOMISATION GROUP
+    // 22. CREATE CUSTOMISATION GROUP
     // ==========================================
 
     function createCustomisationGroup(group = {}) {
@@ -1242,7 +1156,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 25. ADD CUSTOMISATION GROUP
+    // 23. ADD CUSTOMISATION GROUP
     // ==========================================
 
     if (addGroupButton && customisationGroupsContainer) {
@@ -1255,7 +1169,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 26. READ CUSTOMISATION GROUPS
+    // 24. READ CUSTOMISATION GROUPS
     // ==========================================
 
     function getCustomisationGroups() {
@@ -1352,7 +1266,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 27. PRODUCT IMAGE UPLOAD
+    // 25. PRODUCT IMAGE UPLOAD
     // ==========================================
 
     handleImageUpload(
@@ -1371,7 +1285,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     );
 
     // ==========================================
-    // 28. RESET PRODUCT FORM
+    // 26. RESET PRODUCT FORM
     // ==========================================
 
     function resetProductForm() {
@@ -1414,7 +1328,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 29. OPEN PRODUCT FORM
+    // 27. OPEN PRODUCT FORM
     // ==========================================
 
     if (addProductBtn && productForm) {
@@ -1434,7 +1348,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 30. CLOSE PRODUCT FORM
+    // 28. CLOSE PRODUCT FORM
     // ==========================================
 
     if (cancelProductBtn && productForm) {
@@ -1446,7 +1360,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 31. PRODUCT PRICE DISPLAY
+    // 29. PRODUCT PRICE DISPLAY
     // ==========================================
 
     function getProductPriceDescription(product) {
@@ -1484,7 +1398,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 32. RENDER PRODUCTS
+    // 30. RENDER PRODUCTS
     // ==========================================
 
     function renderProducts() {
@@ -1570,7 +1484,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 33. GET SAVED PRICING TYPE
+    // 31. GET SAVED PRICING TYPE
     // ==========================================
 
     function getSavedPricingType(product) {
@@ -1583,7 +1497,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 34. SAVE NEW OR EDITED PRODUCT
+    // 32. SAVE NEW OR EDITED PRODUCT
     // ==========================================
 
     if (saveProductBtn) {
@@ -1741,7 +1655,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 35. EDIT PRODUCT
+    // 33. EDIT PRODUCT
     // ==========================================
 
     function editProduct(id) {
@@ -1820,7 +1734,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 36. DELETE PRODUCT
+    // 34. DELETE PRODUCT
     // ==========================================
 
     async function deleteProduct(id) {
@@ -1877,17 +1791,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 37. FINISH LOADING SETTINGS
+    // 35. FINISH LOADING SETTINGS
     // ==========================================
 
     restoreRewardsSettings();
-    restoreServiceSettings();
     restoreHomepageFields();
 
     renderProducts();
 
     // ==========================================
-    // 38. CHECK SUPABASE CONNECTION
+    // 36. CHECK SUPABASE CONNECTION
     // ==========================================
 
     if (
