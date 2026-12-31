@@ -243,11 +243,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         updatePaymentVisibility();
 
         if (paystackConnectionStatus) {
-
             paystackConnectionStatus.textContent =
-                settings.paystackConnected === true
-                    ? "Paystack connection status is recorded. Verify the connection before accepting payments."
-                    : "Your Paystack account has not been connected yet.";
+                "Checking Paystack connection...";
         }
     }
 
@@ -777,8 +774,6 @@ document.addEventListener("DOMContentLoaded", async () => {
                 return;
             }
 
-            // PAYMENT VALIDATION
-
             const selectedPaymentMethod =
                 paymentMethod?.value || "none";
 
@@ -834,8 +829,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
                 deliveryFee: feeAmount,
                 heroImage: uploadedHeroImage,
-
-                // PAYMENT SETTINGS
 
                 paymentMethod: selectedPaymentMethod,
 
@@ -903,7 +896,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
                 await connection.saveSettings(newSettings);
 
-                // ALWAYS save a permanent local browser backup.
                 savePermanentStorage(SETTINGS_KEY, newSettings);
 
                 settings = newSettings;
@@ -1967,5 +1959,239 @@ document.addEventListener("DOMContentLoaded", async () => {
             );
         }
     }
+
+    // ==========================================
+    // 38. CHECK PAYSTACK CONNECTION
+    // ==========================================
+
+    async function checkPaystackConnection() {
+
+        if (!paystackConnectionStatus) return;
+
+        try {
+
+            const platform = await getPlatformClient();
+
+            const { data: sessionData } =
+                await platform.auth.getSession();
+
+            const accessToken =
+                sessionData?.session?.access_token;
+
+            if (!accessToken) {
+                throw new Error("Please sign in again to check your Paystack connection.");
+            }
+
+            const { data, error } =
+                await platform.functions.invoke(
+                    "cafe-data-gateway",
+                    {
+                        body: {
+                            action: "get_paystack_status"
+                        },
+                        headers: {
+                            Authorization: "Bearer " + accessToken
+                        }
+                    }
+                );
+
+            if (error) {
+                throw error;
+            }
+
+            if (!data || data.success === false) {
+                throw new Error(
+                    data?.error || "Could not check Paystack connection."
+                );
+            }
+
+            if (data.connected) {
+
+                paystackConnectionStatus.textContent =
+                    "Paystack Connected" +
+                    (data.email ? " — " + data.email : "");
+
+                paystackConnectionStatus.style.color = "#477A45";
+
+                if (paystackEmail && data.email) {
+                    paystackEmail.value = data.email;
+                }
+
+            } else {
+
+                paystackConnectionStatus.textContent =
+                    "Your Paystack account has not been connected yet.";
+
+                paystackConnectionStatus.style.color = "#B13D32";
+            }
+
+        } catch (error) {
+
+            console.error("Paystack status check failed:", error);
+
+            paystackConnectionStatus.textContent =
+                "Could not check Paystack connection. Please try again.";
+
+            paystackConnectionStatus.style.color = "#B13D32";
+        }
+    }
+
+    // ==========================================
+    // 39. CONNECT PAYSTACK ACCOUNT
+    // ==========================================
+
+    async function connectPaystackAccount() {
+
+        const secretKey = window.prompt(
+            "Enter your Paystack Secret Key.\n\nUse your TEST secret key while testing."
+        );
+
+        if (secretKey === null) return;
+
+        const cleanSecretKey = secretKey.trim();
+
+        if (
+            !/^sk_(test|live)_/.test(cleanSecretKey)
+        ) {
+            alert("Please enter a valid Paystack Secret Key.");
+            return;
+        }
+
+        const originalText = connectPaystackBtn?.textContent;
+
+        if (connectPaystackBtn) {
+            connectPaystackBtn.disabled = true;
+            connectPaystackBtn.textContent = "Connecting...";
+        }
+
+        if (paystackConnectionStatus) {
+            paystackConnectionStatus.textContent =
+                "Verifying your Paystack account...";
+
+            paystackConnectionStatus.style.color = "#806B5D";
+        }
+
+        try {
+
+            const platform = await getPlatformClient();
+
+            const { data: sessionData } =
+                await platform.auth.getSession();
+
+            const accessToken =
+                sessionData?.session?.access_token;
+
+            if (!accessToken) {
+                throw new Error("Please sign in to your Café Customiser account again.");
+            }
+
+            const { data, error } =
+                await platform.functions.invoke(
+                    "cafe-data-gateway",
+                    {
+                        body: {
+                            action: "connect_paystack",
+                            payload: {
+                                secretKey: cleanSecretKey,
+                                email: getValue("paystackEmail")
+                            }
+                        },
+                        headers: {
+                            Authorization: "Bearer " + accessToken
+                        }
+                    }
+                );
+
+            if (error) {
+
+                let message =
+                    error.message ||
+                    "Paystack connection failed.";
+
+                if (
+                    error.context &&
+                    typeof error.context.json === "function"
+                ) {
+                    try {
+                        const details = await error.context.json();
+
+                        message =
+                            details.error ||
+                            details.message ||
+                            message;
+
+                    } catch (readError) {
+                        console.warn("Could not read Paystack error details.");
+                    }
+                }
+
+                throw new Error(message);
+            }
+
+            if (
+                !data ||
+                data.success !== true ||
+                data.connected !== true
+            ) {
+                throw new Error(
+                    data?.error ||
+                    data?.message ||
+                    "Paystack could not verify your account."
+                );
+            }
+
+            if (paystackEmail && data.email) {
+                paystackEmail.value = data.email;
+            }
+
+            if (paystackConnectionStatus) {
+
+                paystackConnectionStatus.textContent =
+                    "Paystack Connected" +
+                    (data.email ? " — " + data.email : "");
+
+                paystackConnectionStatus.style.color = "#477A45";
+            }
+
+            alert(
+                "Your Paystack account has been connected successfully!"
+            );
+
+        } catch (error) {
+
+            console.error("Paystack connection failed:", error);
+
+            if (paystackConnectionStatus) {
+
+                paystackConnectionStatus.textContent =
+                    "Connection failed: " + error.message;
+
+                paystackConnectionStatus.style.color = "#B13D32";
+            }
+
+            alert(
+                "Paystack connection failed: " + error.message
+            );
+
+        } finally {
+
+            if (connectPaystackBtn) {
+                connectPaystackBtn.disabled = false;
+
+                connectPaystackBtn.textContent =
+                    originalText || "Connect My Paystack Account";
+            }
+        }
+    }
+
+    if (connectPaystackBtn) {
+        connectPaystackBtn.addEventListener(
+            "click",
+            connectPaystackAccount
+        );
+    }
+
+    // Check the saved Paystack connection when settings open.
+    await checkPaystackConnection();
 
 });
