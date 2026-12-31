@@ -1,3 +1,4 @@
+
 document.addEventListener("DOMContentLoaded", async () => {
 
     "use strict";
@@ -28,20 +29,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     function setValue(id, value) {
         const element = getElement(id);
-
-        if (element) {
-            element.value = value ?? "";
-        }
+        if (element) element.value = value ?? "";
     }
 
     function showMessage(element, message, color) {
         if (!element) return;
-
         element.textContent = message;
-
-        if (color) {
-            element.style.color = color;
-        }
+        if (color) element.style.color = color;
     }
 
     function formatMoney(amount) {
@@ -62,19 +56,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 2. PERMANENT BROWSER STORAGE HELPERS
+    // 2. PERMANENT BROWSER STORAGE
     // ==========================================
 
     function readPermanentStorage(key, fallback) {
         try {
             const saved = localStorage.getItem(key);
-
-            if (saved === null) {
-                return fallback;
-            }
-
-            return JSON.parse(saved);
-
+            return saved === null ? fallback : JSON.parse(saved);
         } catch (error) {
             console.error("Storage read failed:", key, error);
             return fallback;
@@ -83,24 +71,22 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     function savePermanentStorage(key, value) {
         try {
-            localStorage.setItem(
-                key,
-                JSON.stringify(value)
-            );
+            const serialized = JSON.stringify(value);
 
-            // Verify that the browser actually stored it.
+            localStorage.setItem(key, serialized);
+
             const saved = localStorage.getItem(key);
 
-            if (saved === null) {
+            if (saved === null || saved !== serialized) {
                 throw new Error("The browser did not retain the saved information.");
             }
 
             JSON.parse(saved);
-
             return true;
 
         } catch (error) {
             console.error("Permanent storage failed:", key, error);
+
             throw new Error(
                 "Your browser could not save this information. Check your available storage and browser settings."
             );
@@ -108,28 +94,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function readServiceDraft() {
-        return readPermanentStorage(
-            SERVICE_SETTINGS_KEY,
-            {}
-        );
+        return readPermanentStorage(SERVICE_SETTINGS_KEY, {});
     }
 
     function saveServiceDraft(data) {
-        return savePermanentStorage(
-            SERVICE_SETTINGS_KEY,
-            data
-        );
+        return savePermanentStorage(SERVICE_SETTINGS_KEY, data);
     }
 
     // ==========================================
-    // 3. LOAD SAVED SETTINGS AND PRODUCTS
+    // 3. LOAD SETTINGS AND PRODUCTS
     // ==========================================
 
     let settings = {};
     let products = [];
 
     try {
-
         await connection.initialize();
 
         settings = await connection.getSettings() || {};
@@ -143,8 +122,34 @@ document.addEventListener("DOMContentLoaded", async () => {
             products = [];
         }
 
-    } catch (error) {
+        /*
+         * Keep the local backup available even when the
+         * connection system is currently using Public Mode.
+         *
+         * Do not overwrite an existing local backup with
+         * empty data.
+         */
+        const existingLocalSettings =
+            readPermanentStorage(SETTINGS_KEY, null);
 
+        const existingLocalProducts =
+            readPermanentStorage(PRODUCTS_KEY, null);
+
+        if (
+            Object.keys(settings).length &&
+            existingLocalSettings === null
+        ) {
+            savePermanentStorage(SETTINGS_KEY, settings);
+        }
+
+        if (
+            products.length &&
+            existingLocalProducts === null
+        ) {
+            savePermanentStorage(PRODUCTS_KEY, products);
+        }
+
+    } catch (error) {
         console.error("Could not load saved data:", error);
 
         alert(
@@ -204,16 +209,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             rewardsEnabled.value = String(enabled);
         }
 
-        setValue(
-            "rewardProgramName",
-            settings.rewardProgramName || "Loyalty Rewards"
-        );
-
-        setValue(
-            "rewardStampTarget",
-            settings.rewardStampTarget ?? 10
-        );
-
+        setValue("rewardProgramName", settings.rewardProgramName || "Loyalty Rewards");
+        setValue("rewardStampTarget", settings.rewardStampTarget ?? 10);
         setValue("rewardItemName", settings.rewardItemName || "");
         setValue("rewardDisplayName", settings.rewardDisplayName || "");
         setValue("rewardDescription", settings.rewardDescription || "");
@@ -223,51 +220,31 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function updateRewardsVisibility() {
-
         if (!rewardsEnabled || !rewardsOptions) return;
-
-        rewardsOptions.hidden =
-            rewardsEnabled.value !== "true";
+        rewardsOptions.hidden = rewardsEnabled.value !== "true";
     }
 
     if (rewardsEnabled) {
-        rewardsEnabled.addEventListener(
-            "change",
-            updateRewardsVisibility
-        );
+        rewardsEnabled.addEventListener("change", updateRewardsVisibility);
     }
 
     // ==========================================
     // 6. SUPABASE CONNECTION ELEMENTS
     // ==========================================
 
-    const supabaseConnectionStatus =
-        getElement("supabaseConnectionStatus");
-
-    const connectSupabaseBtn =
-        getElement("connectSupabaseBtn");
-
-    const supabaseProjectSelection =
-        getElement("supabaseProjectSelection");
-
-    const supabaseProjectSelect =
-        getElement("supabaseProjectSelect");
-
-    const selectSupabaseProjectBtn =
-        getElement("selectSupabaseProjectBtn");
-
-    const supabaseOAuthMessage =
-        getElement("supabaseOAuthMessage");
+    const supabaseConnectionStatus = getElement("supabaseConnectionStatus");
+    const connectSupabaseBtn = getElement("connectSupabaseBtn");
+    const supabaseProjectSelection = getElement("supabaseProjectSelection");
+    const supabaseProjectSelect = getElement("supabaseProjectSelect");
+    const selectSupabaseProjectBtn = getElement("selectSupabaseProjectBtn");
+    const supabaseOAuthMessage = getElement("supabaseOAuthMessage");
 
     const emailjsPublicKey = getElement("emailjsPublicKey");
     const emailjsServiceId = getElement("emailjsServiceId");
     const emailjsTemplateId = getElement("emailjsTemplateId");
 
-    const saveServiceSettingsBtn =
-        getElement("saveServiceSettingsBtn");
-
-    const serviceSaveMessage =
-        getElement("serviceSaveMessage");
+    const saveServiceSettingsBtn = getElement("saveServiceSettingsBtn");
+    const serviceSaveMessage = getElement("serviceSaveMessage");
 
     let availableSupabaseProjects = [];
     let selectedSupabaseProject = null;
@@ -278,12 +255,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     async function getPlatformClient() {
 
-        if (
-            typeof connection.getPlatformSupabase !== "function"
-        ) {
-            throw new Error(
-                "The platform Supabase connection is unavailable."
-            );
+        if (typeof connection.getPlatformSupabase !== "function") {
+            throw new Error("The platform Supabase connection is unavailable.");
         }
 
         return await connection.getPlatformSupabase();
@@ -293,35 +266,25 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         const platform = await getPlatformClient();
 
-        const { data, error } =
-            await platform.functions.invoke(
-                "supabase-oauth",
-                {
-                    body: {
-                        action,
-                        ...extra
-                    }
+        const { data, error } = await platform.functions.invoke(
+            "supabase-oauth",
+            {
+                body: {
+                    action,
+                    ...extra
                 }
-            );
+            }
+        );
 
         if (error) {
 
-            let message =
-                error.message ||
+            let message = error.message ||
                 "The Supabase connection request failed.";
 
-            if (
-                error.context &&
-                typeof error.context.json === "function"
-            ) {
+            if (error.context && typeof error.context.json === "function") {
                 try {
                     const details = await error.context.json();
-
-                    message =
-                        details.error ||
-                        details.message ||
-                        message;
-
+                    message = details.error || details.message || message;
                 } catch (readError) {
                     console.warn("Could not read OAuth error details.");
                 }
@@ -346,19 +309,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function setSupabaseStatus(message, color = "#477A45") {
-
         if (!supabaseConnectionStatus) return;
-
         supabaseConnectionStatus.textContent = message;
         supabaseConnectionStatus.style.color = color;
     }
 
     function setSupabaseMessage(message, color = "#477A45") {
-        showMessage(
-            supabaseOAuthMessage,
-            message,
-            color
-        );
+        showMessage(supabaseOAuthMessage, message, color);
     }
 
     // ==========================================
@@ -372,48 +329,33 @@ document.addEventListener("DOMContentLoaded", async () => {
             connectSupabaseBtn.textContent = "Connecting...";
         }
 
-        setSupabaseMessage(
-            "Opening Supabase authorization..."
-        );
+        setSupabaseMessage("Opening Supabase authorization...");
 
         try {
 
             const result = await invokeOAuth("start");
 
             if (!result.authorization_url) {
-                throw new Error(
-                    "Supabase did not return an authorization URL."
-                );
+                throw new Error("Supabase did not return an authorization URL.");
             }
 
-            window.location.href =
-                result.authorization_url;
+            window.location.href = result.authorization_url;
 
         } catch (error) {
 
-            console.error(
-                "Supabase OAuth start failed:",
-                error
-            );
+            console.error("Supabase OAuth start failed:", error);
 
-            setSupabaseMessage(
-                error.message,
-                "#B13D32"
-            );
+            setSupabaseMessage(error.message, "#B13D32");
 
             if (connectSupabaseBtn) {
                 connectSupabaseBtn.disabled = false;
-                connectSupabaseBtn.textContent =
-                    "Connect My Supabase Account";
+                connectSupabaseBtn.textContent = "Connect My Supabase Account";
             }
         }
     }
 
     if (connectSupabaseBtn) {
-        connectSupabaseBtn.addEventListener(
-            "click",
-            connectSupabaseAccount
-        );
+        connectSupabaseBtn.addEventListener("click", connectSupabaseAccount);
     }
 
     // ==========================================
@@ -424,27 +366,20 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (!supabaseProjectSelect) return;
 
-        setSupabaseMessage(
-            "Retrieving your Supabase projects..."
-        );
+        setSupabaseMessage("Retrieving your Supabase projects...");
 
         try {
 
             const result = await invokeOAuth("list_projects");
 
             availableSupabaseProjects =
-                Array.isArray(result.projects)
-                    ? result.projects
-                    : [];
+                Array.isArray(result.projects) ? result.projects : [];
 
-            selectedSupabaseProject =
-                result.selected_project || null;
+            selectedSupabaseProject = result.selected_project || null;
 
             supabaseProjectSelect.innerHTML = "";
 
-            const placeholder =
-                document.createElement("option");
-
+            const placeholder = document.createElement("option");
             placeholder.value = "";
             placeholder.textContent = "Select a project";
 
@@ -452,11 +387,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             availableSupabaseProjects.forEach(project => {
 
-                const option =
-                    document.createElement("option");
+                const option = document.createElement("option");
 
                 option.value = project.ref;
-
                 option.textContent =
                     `${project.name || "Unnamed project"} (${project.ref})`;
 
@@ -465,15 +398,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             if (selectedSupabaseProject?.ref) {
 
-                supabaseProjectSelect.value =
-                    selectedSupabaseProject.ref;
+                supabaseProjectSelect.value = selectedSupabaseProject.ref;
 
                 setSupabaseStatus(
                     "Connected project: " +
-                    (
-                        selectedSupabaseProject.name ||
-                        selectedSupabaseProject.ref
-                    )
+                    (selectedSupabaseProject.name || selectedSupabaseProject.ref)
                 );
 
             } else {
@@ -491,22 +420,13 @@ document.addEventListener("DOMContentLoaded", async () => {
                 availableSupabaseProjects.length
                     ? "Choose the Supabase project you want Café Customiser to use."
                     : "No projects were found in your Supabase account.",
-                availableSupabaseProjects.length
-                    ? "#477A45"
-                    : "#B13D32"
+                availableSupabaseProjects.length ? "#477A45" : "#B13D32"
             );
 
         } catch (error) {
 
-            console.error(
-                "Could not load Supabase projects:",
-                error
-            );
-
-            setSupabaseMessage(
-                error.message,
-                "#B13D32"
-            );
+            console.error("Could not load Supabase projects:", error);
+            setSupabaseMessage(error.message, "#B13D32");
         }
     }
 
@@ -552,10 +472,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             setSupabaseStatus(
                 "Selected Supabase project: " +
-                (
-                    selectedSupabaseProject?.name ||
-                    projectRef
-                )
+                (selectedSupabaseProject?.name || projectRef)
             );
 
             setSupabaseMessage(
@@ -564,31 +481,20 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         } catch (error) {
 
-            console.error(
-                "Supabase project selection failed:",
-                error
-            );
-
-            setSupabaseMessage(
-                error.message,
-                "#B13D32"
-            );
+            console.error("Supabase project selection failed:", error);
+            setSupabaseMessage(error.message, "#B13D32");
 
         } finally {
 
             if (selectSupabaseProjectBtn) {
                 selectSupabaseProjectBtn.disabled = false;
-                selectSupabaseProjectBtn.textContent =
-                    "Use This Project";
+                selectSupabaseProjectBtn.textContent = "Use This Project";
             }
         }
     }
 
     if (selectSupabaseProjectBtn) {
-        selectSupabaseProjectBtn.addEventListener(
-            "click",
-            selectSupabaseProject
-        );
+        selectSupabaseProjectBtn.addEventListener("click", selectSupabaseProject);
     }
 
     // ==========================================
@@ -597,12 +503,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     async function checkSupabaseOAuthReturn() {
 
-        const params =
-            new URLSearchParams(window.location.search);
+        const params = new URLSearchParams(window.location.search);
 
-        const connected =
-            params.get("supabase_connected");
-
+        const connected = params.get("supabase_connected");
         const error = params.get("error");
 
         if (error) {
@@ -615,9 +518,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (connected === "1") {
 
-            setSupabaseMessage(
-                "Your Supabase account has been authorized."
-            );
+            setSupabaseMessage("Your Supabase account has been authorized.");
 
             await loadSupabaseProjects();
 
@@ -625,17 +526,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             const cleanUrl =
                 window.location.pathname +
-                (
-                    params.toString()
-                        ? "?" + params.toString()
-                        : ""
-                );
+                (params.toString() ? "?" + params.toString() : "");
 
-            window.history.replaceState(
-                {},
-                "",
-                cleanUrl
-            );
+            window.history.replaceState({}, "", cleanUrl);
 
             return;
         }
@@ -651,20 +544,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         const serviceDraft = readServiceDraft();
 
-        setValue(
-            "emailjsPublicKey",
-            serviceDraft.emailjsPublicKey
-        );
-
-        setValue(
-            "emailjsServiceId",
-            serviceDraft.emailjsServiceId
-        );
-
-        setValue(
-            "emailjsTemplateId",
-            serviceDraft.emailjsTemplateId
-        );
+        setValue("emailjsPublicKey", serviceDraft.emailjsPublicKey);
+        setValue("emailjsServiceId", serviceDraft.emailjsServiceId);
+        setValue("emailjsTemplateId", serviceDraft.emailjsTemplateId);
     }
 
     // ==========================================
@@ -673,66 +555,55 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (saveServiceSettingsBtn) {
 
-        saveServiceSettingsBtn.addEventListener(
-            "click",
-            () => {
+        saveServiceSettingsBtn.addEventListener("click", () => {
 
-                const publicKey =
-                    getValue("emailjsPublicKey");
+            const publicKey = getValue("emailjsPublicKey");
+            const serviceId = getValue("emailjsServiceId");
+            const templateId = getValue("emailjsTemplateId");
 
-                const serviceId =
-                    getValue("emailjsServiceId");
+            const hasAnyEmailDetails =
+                publicKey || serviceId || templateId;
 
-                const templateId =
-                    getValue("emailjsTemplateId");
-
-                const hasAnyEmailDetails =
-                    publicKey || serviceId || templateId;
-
-                if (
-                    hasAnyEmailDetails &&
-                    (!publicKey || !serviceId || !templateId)
-                ) {
-                    showMessage(
-                        serviceSaveMessage,
-                        "Please complete all three EmailJS fields.",
-                        "#B13D32"
-                    );
-                    return;
-                }
-
-                const serviceSettings = {
-                    ...readServiceDraft(),
-                    emailjsPublicKey: publicKey,
-                    emailjsServiceId: serviceId,
-                    emailjsTemplateId: templateId
-                };
-
-                try {
-
-                    saveServiceDraft(serviceSettings);
-
-                    showMessage(
-                        serviceSaveMessage,
-                        "Your EmailJS settings have been saved successfully.",
-                        "#477A45"
-                    );
-
-                } catch (error) {
-
-                    console.error(
-                        "EmailJS settings save failed:",
-                        error
-                    );
-
-                    showMessage(
-                        serviceSaveMessage,
-                        error.message,
-                        "#B13D32"
-                    );
-                }
+            if (
+                hasAnyEmailDetails &&
+                (!publicKey || !serviceId || !templateId)
+            ) {
+                showMessage(
+                    serviceSaveMessage,
+                    "Please complete all three EmailJS fields.",
+                    "#B13D32"
+                );
+                return;
             }
-        );
+
+            const serviceSettings = {
+                ...readServiceDraft(),
+                emailjsPublicKey: publicKey,
+                emailjsServiceId: serviceId,
+                emailjsTemplateId: templateId
+            };
+
+            try {
+
+                saveServiceDraft(serviceSettings);
+
+                showMessage(
+                    serviceSaveMessage,
+                    "Your EmailJS settings have been saved successfully.",
+                    "#477A45"
+                );
+
+            } catch (error) {
+
+                console.error("EmailJS settings save failed:", error);
+
+                showMessage(
+                    serviceSaveMessage,
+                    error.message,
+                    "#B13D32"
+                );
+            }
+        });
     }
 
     // ==========================================
@@ -758,22 +629,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     ];
 
     function restoreHomepageFields() {
-
-        homepageFields.forEach(id => {
-            setValue(id, settings[id]);
-        });
+        homepageFields.forEach(id => setValue(id, settings[id]));
     }
 
     // ==========================================
     // 15. IMAGE UPLOAD
     // ==========================================
 
-    function handleImageUpload(
-        input,
-        callback,
-        maxSize,
-        errorMessage
-    ) {
+    function handleImageUpload(input, callback, maxSize, errorMessage) {
 
         if (!input) return;
 
@@ -797,14 +660,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             const reader = new FileReader();
 
-            reader.onload = event => {
-                callback(event.target.result);
-            };
+            reader.onload = event => callback(event.target.result);
 
             reader.onerror = () => {
-                alert(
-                    "The image could not be loaded. Please try again."
-                );
+                alert("The image could not be loaded. Please try again.");
             };
 
             reader.readAsDataURL(file);
@@ -905,158 +764,123 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (saveSettingsBtn) {
 
-        saveSettingsBtn.addEventListener(
-            "click",
-            async () => {
+        saveSettingsBtn.addEventListener("click", async () => {
 
-                if (!getValue("businessName")) {
-                    alert("Please enter your business name.");
-                    businessName?.focus();
-                    return;
-                }
+            if (!getValue("businessName")) {
+                alert("Please enter your business name.");
+                businessName?.focus();
+                return;
+            }
 
-                const feeValue = getValue("deliveryFee");
+            const feeValue = getValue("deliveryFee");
+            const feeAmount = feeValue === "" ? 0 : Number(feeValue);
 
-                const feeAmount =
-                    feeValue === "" ? 0 : Number(feeValue);
+            if (!Number.isFinite(feeAmount) || feeAmount < 0) {
+                alert("Please enter a valid delivery fee.");
+                deliveryFee?.focus();
+                return;
+            }
+
+            const newSettings = {
+                ...settings,
+
+                businessName: getValue("businessName"),
+                businessType: getValue("businessType") || "Other",
+                tagline: getValue("tagline"),
+
+                businessLogo: uploadedLogo,
+
+                businessEmail: getValue("businessEmail"),
+                businessPhone: getValue("businessPhone"),
+                instagramLink: getValue("instagramLink"),
+                businessAddress: getValue("businessAddress"),
+
+                deliveryFee: feeAmount,
+                heroImage: uploadedHeroImage,
+
+                rewardsEnabled: rewardsEnabled?.value === "true",
+
+                rewardProgramName:
+                    getValue("rewardProgramName") || "Loyalty Rewards",
+
+                rewardStampTarget:
+                    Number(getValue("rewardStampTarget")) || 10,
+
+                rewardItemName: getValue("rewardItemName"),
+                rewardDisplayName: getValue("rewardDisplayName"),
+                rewardDescription: getValue("rewardDescription"),
+                rewardRules: getValue("rewardRules")
+            };
+
+            homepageFields.forEach(id => {
+                newSettings[id] = getValue(id);
+            });
+
+            if (newSettings.rewardsEnabled) {
+
+                const targetValue = getValue("rewardStampTarget");
 
                 if (
-                    !Number.isFinite(feeAmount) ||
-                    feeAmount < 0
+                    targetValue === "" ||
+                    !Number.isInteger(Number(targetValue)) ||
+                    Number(targetValue) < 1 ||
+                    Number(targetValue) > 100
                 ) {
-                    alert("Please enter a valid delivery fee.");
-                    deliveryFee?.focus();
+                    alert("Please enter a stamp target between 1 and 100.");
+                    rewardStampTarget?.focus();
                     return;
                 }
 
-                const newSettings = {
-                    ...settings,
-
-                    businessName: getValue("businessName"),
-                    businessType: getValue("businessType") || "Other",
-                    tagline: getValue("tagline"),
-
-                    businessLogo: uploadedLogo,
-
-                    businessEmail: getValue("businessEmail"),
-                    businessPhone: getValue("businessPhone"),
-                    instagramLink: getValue("instagramLink"),
-                    businessAddress: getValue("businessAddress"),
-
-                    deliveryFee: feeAmount,
-                    heroImage: uploadedHeroImage,
-
-                    rewardsEnabled:
-                        rewardsEnabled?.value === "true",
-
-                    rewardProgramName:
-                        getValue("rewardProgramName") ||
-                        "Loyalty Rewards",
-
-                    rewardStampTarget:
-                        Number(getValue("rewardStampTarget")) || 10,
-
-                    rewardItemName:
-                        getValue("rewardItemName"),
-
-                    rewardDisplayName:
-                        getValue("rewardDisplayName"),
-
-                    rewardDescription:
-                        getValue("rewardDescription"),
-
-                    rewardRules:
-                        getValue("rewardRules")
-                };
-
-                homepageFields.forEach(id => {
-                    newSettings[id] = getValue(id);
-                });
-
-                if (newSettings.rewardsEnabled) {
-
-                    const targetValue =
-                        getValue("rewardStampTarget");
-
-                    if (
-                        targetValue === "" ||
-                        !Number.isInteger(Number(targetValue)) ||
-                        Number(targetValue) < 1 ||
-                        Number(targetValue) > 100
-                    ) {
-                        alert(
-                            "Please enter a stamp target between 1 and 100."
-                        );
-                        rewardStampTarget?.focus();
-                        return;
-                    }
-
-                    if (!newSettings.rewardItemName) {
-                        alert(
-                            "Please enter the reward customers will receive."
-                        );
-                        rewardItemName?.focus();
-                        return;
-                    }
-
-                    if (!newSettings.rewardDisplayName) {
-                        alert(
-                            "Please enter a name to display for the reward."
-                        );
-                        rewardDisplayName?.focus();
-                        return;
-                    }
+                if (!newSettings.rewardItemName) {
+                    alert("Please enter the reward customers will receive.");
+                    rewardItemName?.focus();
+                    return;
                 }
 
-                const originalText =
-                    saveSettingsBtn.textContent;
-
-                saveSettingsBtn.disabled = true;
-                saveSettingsBtn.textContent = "Saving...";
-
-                try {
-
-                    // Save through the connection system.
-                    await connection.saveSettings(newSettings);
-
-                    // In Local Mode, also verify the permanent
-                    // browser copy independently.
-                    if (connection.isLocalMode()) {
-                        savePermanentStorage(
-                            SETTINGS_KEY,
-                            newSettings
-                        );
-                    }
-
-                    settings = newSettings;
-
-                    showMessage(
-                        saveMessage,
-                        "Settings saved successfully!",
-                        "#477A45"
-                    );
-
-                    setTimeout(() => {
-                        window.location.href = "home.html";
-                    }, 700);
-
-                } catch (error) {
-
-                    console.error(
-                        "Settings save failed:",
-                        error
-                    );
-
-                    alert(
-                        "Your settings could not be saved. " +
-                        error.message
-                    );
-
-                    saveSettingsBtn.disabled = false;
-                    saveSettingsBtn.textContent = originalText;
+                if (!newSettings.rewardDisplayName) {
+                    alert("Please enter a name to display for the reward.");
+                    rewardDisplayName?.focus();
+                    return;
                 }
             }
-        );
+
+            const originalText = saveSettingsBtn.textContent;
+
+            saveSettingsBtn.disabled = true;
+            saveSettingsBtn.textContent = "Saving...";
+
+            try {
+
+                await connection.saveSettings(newSettings);
+
+                // ALWAYS save a permanent local browser backup.
+                savePermanentStorage(SETTINGS_KEY, newSettings);
+
+                settings = newSettings;
+
+                showMessage(
+                    saveMessage,
+                    "Settings saved successfully!",
+                    "#477A45"
+                );
+
+                setTimeout(() => {
+                    window.location.href = "home.html";
+                }, 700);
+
+            } catch (error) {
+
+                console.error("Settings save failed:", error);
+
+                alert(
+                    "Your settings could not be saved. " +
+                    error.message
+                );
+
+                saveSettingsBtn.disabled = false;
+                saveSettingsBtn.textContent = originalText;
+            }
+        });
     }
 
     // ==========================================
@@ -1088,11 +912,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const saveProductBtn = getElement("saveProductBtn");
     const cancelProductBtn = getElement("cancelProductBtn");
 
-    const customisationGroupsContainer =
-        getElement("customisationGroups");
-
-    const addGroupButton =
-        getElement("addCustomisationGroupBtn");
+    const customisationGroupsContainer = getElement("customisationGroups");
+    const addGroupButton = getElement("addCustomisationGroupBtn");
 
     // ==========================================
     // 21. PRICING DISPLAY
@@ -1112,10 +933,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     if (pricingType) {
-        pricingType.addEventListener(
-            "change",
-            updatePricingDisplay
-        );
+        pricingType.addEventListener("change", updatePricingDisplay);
     }
 
     updatePricingDisplay();
@@ -1124,8 +942,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     // 22. CUSTOMISATION STYLES
     // ==========================================
 
-    const customisationStyles =
-        document.createElement("style");
+    const customisationStyles = document.createElement("style");
 
     customisationStyles.textContent = `
 
@@ -1261,7 +1078,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         @media(max-width: 420px) {
-
             .customisation-builder {
                 padding: 14px;
             }
@@ -1305,10 +1121,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         priceInput.min = "0";
         priceInput.step = "1";
         priceInput.placeholder = "Extra price";
-        priceInput.value = option.isFree
-            ? "0"
-            : (option.price ?? "");
-
+        priceInput.value = option.isFree ? "0" : (option.price ?? "");
         priceInput.setAttribute("aria-label", "Option price");
 
         row.appendChild(nameInput);
@@ -1391,10 +1204,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         titleInput.className = "customisation-group-title";
         titleInput.placeholder = "e.g. Choose your toppings";
         titleInput.value = group.title || "";
-        titleInput.setAttribute(
-            "aria-label",
-            "Customisation group name"
-        );
+        titleInput.setAttribute("aria-label", "Customisation group name");
 
         const optionsContainer = document.createElement("div");
         optionsContainer.className = "customisation-options-list";
@@ -1410,26 +1220,18 @@ document.addEventListener("DOMContentLoaded", async () => {
         card.appendChild(addOptionButton);
 
         const existingOptions =
-            Array.isArray(group.options)
-                ? group.options
-                : [];
+            Array.isArray(group.options) ? group.options : [];
 
         if (existingOptions.length) {
             existingOptions.forEach(option => {
-                optionsContainer.appendChild(
-                    createCustomisationOption(option)
-                );
+                optionsContainer.appendChild(createCustomisationOption(option));
             });
         } else {
-            optionsContainer.appendChild(
-                createCustomisationOption()
-            );
+            optionsContainer.appendChild(createCustomisationOption());
         }
 
         addOptionButton.addEventListener("click", () => {
-            optionsContainer.appendChild(
-                createCustomisationOption()
-            );
+            optionsContainer.appendChild(createCustomisationOption());
         });
 
         removeGroup.addEventListener("click", () => {
@@ -1446,7 +1248,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (addGroupButton && customisationGroupsContainer) {
 
         addGroupButton.addEventListener("click", () => {
-
             customisationGroupsContainer.appendChild(
                 createCustomisationGroup()
             );
@@ -1461,9 +1262,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         const groups = [];
 
-        if (!customisationGroupsContainer) {
-            return groups;
-        }
+        if (!customisationGroupsContainer) return groups;
 
         const groupCards =
             customisationGroupsContainer.querySelectorAll(
@@ -1478,51 +1277,35 @@ document.addEventListener("DOMContentLoaded", async () => {
             const title = titleInput.value.trim();
 
             const optionWrappers =
-                card.querySelectorAll(
-                    ".customisation-option-wrapper"
-                );
+                card.querySelectorAll(".customisation-option-wrapper");
 
             const options = [];
 
             for (const wrapper of optionWrappers) {
 
                 const nameInput =
-                    wrapper.querySelector(
-                        ".customisation-option-name"
-                    );
+                    wrapper.querySelector(".customisation-option-name");
 
                 const priceInput =
-                    wrapper.querySelector(
-                        'input[type="number"]'
-                    );
+                    wrapper.querySelector('input[type="number"]');
 
                 const freeCheckbox =
-                    wrapper.querySelector(
-                        'input[type="checkbox"]'
-                    );
+                    wrapper.querySelector('input[type="checkbox"]');
 
                 const name = nameInput.value.trim();
                 const isFree = freeCheckbox.checked;
 
-                if (
-                    !name &&
-                    priceInput.value === "" &&
-                    !isFree
-                ) {
+                if (!name && priceInput.value === "" && !isFree) {
                     continue;
                 }
 
                 if (!name) {
-                    alert(
-                        "Please enter a name for each customisation option."
-                    );
+                    alert("Please enter a name for each customisation option.");
                     nameInput.focus();
                     return null;
                 }
 
-                const price = isFree
-                    ? 0
-                    : Number(priceInput.value);
+                const price = isFree ? 0 : Number(priceInput.value);
 
                 if (
                     !isFree &&
@@ -1532,9 +1315,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                         price < 0
                     )
                 ) {
-                    alert(
-                        "Please enter a valid option price or mark it as free."
-                    );
+                    alert("Please enter a valid option price or mark it as free.");
                     priceInput.focus();
                     return null;
                 }
@@ -1547,23 +1328,16 @@ document.addEventListener("DOMContentLoaded", async () => {
                 });
             }
 
-            if (!title && options.length === 0) {
-                continue;
-            }
+            if (!title && options.length === 0) continue;
 
             if (!title) {
-                alert(
-                    "Please give your customisation group a name."
-                );
+                alert("Please give your customisation group a name.");
                 titleInput.focus();
                 return null;
             }
 
-            if (options.length === 0) {
-                alert(
-                    "Please add at least one option to " +
-                    title + "."
-                );
+            if (!options.length) {
+                alert("Please add at least one option to " + title + ".");
                 return null;
             }
 
@@ -1613,9 +1387,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         setValue("pricingType", "fixed");
         setValue("productCategory", "");
 
-        if (productImage) {
-            productImage.value = "";
-        }
+        if (productImage) productImage.value = "";
 
         uploadedProductImage = "";
 
@@ -1650,7 +1422,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         addProductBtn.addEventListener("click", () => {
 
             resetProductForm();
-
             productForm.hidden = false;
 
             productForm.scrollIntoView({
@@ -1669,7 +1440,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (cancelProductBtn && productForm) {
 
         cancelProductBtn.addEventListener("click", () => {
-
             resetProductForm();
             productForm.hidden = true;
         });
@@ -1700,9 +1470,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             Number(price) > 0
         );
 
-        if (!availablePrices.length) {
-            return "No price set";
-        }
+        if (!availablePrices.length) return "No price set";
 
         if (availablePrices.length === 1) {
             return formatMoney(availablePrices[0]);
@@ -1734,7 +1502,6 @@ document.addEventListener("DOMContentLoaded", async () => {
                 "You haven't added any products yet.";
 
             productList.appendChild(emptyMessage);
-
             return;
         }
 
@@ -1751,13 +1518,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             details.className = "product-item-details";
 
             const name = document.createElement("h4");
-            name.textContent =
-                product.name || "Untitled product";
+            name.textContent = product.name || "Untitled product";
 
             const price = document.createElement("p");
             price.className = "product-item-price";
-            price.textContent =
-                getProductPriceDescription(product);
+            price.textContent = getProductPriceDescription(product);
 
             const category = document.createElement("p");
             category.textContent = product.category || "";
@@ -1770,11 +1535,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             customisationInfo.textContent =
                 groups.length +
-                (
-                    groups.length === 1
-                        ? " customisation group"
-                        : " customisation groups"
-                );
+                (groups.length === 1
+                    ? " customisation group"
+                    : " customisation groups");
 
             const editButton = document.createElement("button");
             editButton.type = "button";
@@ -1812,17 +1575,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     function getSavedPricingType(product) {
 
-        if (product.pricingType) {
-            return product.pricingType;
-        }
-
-        if (product.prices) {
-            return "sizes";
-        }
-
-        if (product.price !== undefined) {
-            return "fixed";
-        }
+        if (product.pricingType) return product.pricingType;
+        if (product.prices) return "sizes";
+        if (product.price !== undefined) return "fixed";
 
         return "sizes";
     }
@@ -1833,181 +1588,156 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (saveProductBtn) {
 
-        saveProductBtn.addEventListener(
-            "click",
-            async () => {
+        saveProductBtn.addEventListener("click", async () => {
 
-                const name = getValue("productName");
-                const description = getValue("productDescription");
-                const category = getValue("productCategory");
+            const name = getValue("productName");
+            const description = getValue("productDescription");
+            const category = getValue("productCategory");
 
-                if (!name) {
-                    alert("Please enter the product name.");
-                    productName?.focus();
+            if (!name) {
+                alert("Please enter the product name.");
+                productName?.focus();
+                return;
+            }
+
+            if (!category) {
+                alert("Please enter a product category.");
+                productCategory?.focus();
+                return;
+            }
+
+            const type = pricingType?.value || "fixed";
+
+            let priceData = {};
+
+            if (type === "fixed") {
+
+                if (!validPrice(fixedPrice.value)) {
+                    alert("Please enter a valid product price.");
+                    fixedPrice?.focus();
                     return;
                 }
 
-                if (!category) {
-                    alert("Please enter a product category.");
-                    productCategory?.focus();
-                    return;
-                }
-
-                const type = pricingType?.value || "fixed";
-
-                let priceData = {};
-
-                if (type === "fixed") {
-
-                    if (!validPrice(fixedPrice.value)) {
-                        alert("Please enter a valid product price.");
-                        fixedPrice?.focus();
-                        return;
-                    }
-
-                    priceData = {
-                        pricingType: "fixed",
-                        price: Number(fixedPrice.value)
-                    };
-
-                } else {
-
-                    const sizeValues = {
-                        small: smallPrice?.value.trim() || "",
-                        medium: mediumPrice?.value.trim() || "",
-                        large: largePrice?.value.trim() || ""
-                    };
-
-                    const enteredSizes =
-                        Object.entries(sizeValues)
-                            .filter(([, value]) => value !== "");
-
-                    if (!enteredSizes.length) {
-                        alert(
-                            "Please enter at least one size and its price."
-                        );
-                        smallPrice?.focus();
-                        return;
-                    }
-
-                    for (const [size, value] of enteredSizes) {
-
-                        if (!validPrice(value)) {
-                            alert(
-                                "Please enter a valid price for " +
-                                size + "."
-                            );
-                            getElement(size + "Price")?.focus();
-                            return;
-                        }
-                    }
-
-                    const prices = {};
-
-                    enteredSizes.forEach(([size, value]) => {
-                        prices[size] = Number(value);
-                    });
-
-                    priceData = {
-                        pricingType: "sizes",
-                        prices
-                    };
-                }
-
-                const existingProduct = products.find(product =>
-                    String(product.id) ===
-                    String(editingProductId)
-                );
-
-                const image = uploadedProductImage ||
-                    (
-                        existingProduct
-                            ? existingProduct.image
-                            : ""
-                    );
-
-                if (!image) {
-                    alert("Please upload a product image.");
-                    return;
-                }
-
-                const customisations =
-                    getCustomisationGroups();
-
-                if (customisations === null) return;
-
-                const productData = {
-                    id: editingProductId || makeId(),
-                    name,
-                    description,
-                    ...priceData,
-                    category,
-                    image,
-                    customisations
+                priceData = {
+                    pricingType: "fixed",
+                    price: Number(fixedPrice.value)
                 };
 
-                const previousProducts = products;
+            } else {
 
-                const updatedProducts = editingProductId
-                    ? products.map(product =>
-                        String(product.id) ===
-                        String(editingProductId)
-                            ? productData
-                            : product
-                    )
-                    : [...products, productData];
+                const sizeValues = {
+                    small: smallPrice?.value.trim() || "",
+                    medium: mediumPrice?.value.trim() || "",
+                    large: largePrice?.value.trim() || ""
+                };
 
-                const originalText =
-                    saveProductBtn.textContent;
+                const enteredSizes =
+                    Object.entries(sizeValues)
+                        .filter(([, value]) => value !== "");
 
-                saveProductBtn.disabled = true;
-                saveProductBtn.textContent = "Saving...";
-
-                try {
-
-                    await connection.saveProducts(
-                        updatedProducts
-                    );
-
-                    if (connection.isLocalMode()) {
-                        savePermanentStorage(
-                            PRODUCTS_KEY,
-                            updatedProducts
-                        );
-                    }
-
-                    products = updatedProducts;
-
-                    renderProducts();
-                    resetProductForm();
-
-                    if (productForm) {
-                        productForm.hidden = true;
-                    }
-
-                    alert("Product saved successfully!");
-
-                } catch (error) {
-
-                    console.error(
-                        "Product save failed:",
-                        error
-                    );
-
-                    products = previousProducts;
-
-                    alert(
-                        "The product could not be saved. " +
-                        error.message
-                    );
-
-                } finally {
-
-                    saveProductBtn.disabled = false;
-                    saveProductBtn.textContent = originalText;
+                if (!enteredSizes.length) {
+                    alert("Please enter at least one size and its price.");
+                    smallPrice?.focus();
+                    return;
                 }
+
+                for (const [size, value] of enteredSizes) {
+
+                    if (!validPrice(value)) {
+                        alert("Please enter a valid price for " + size + ".");
+                        getElement(size + "Price")?.focus();
+                        return;
+                    }
+                }
+
+                const prices = {};
+
+                enteredSizes.forEach(([size, value]) => {
+                    prices[size] = Number(value);
+                });
+
+                priceData = {
+                    pricingType: "sizes",
+                    prices
+                };
             }
-        );
+
+            const existingProduct = products.find(product =>
+                String(product.id) === String(editingProductId)
+            );
+
+            const image = uploadedProductImage ||
+                (existingProduct ? existingProduct.image : "");
+
+            if (!image) {
+                alert("Please upload a product image.");
+                return;
+            }
+
+            const customisations = getCustomisationGroups();
+
+            if (customisations === null) return;
+
+            const productData = {
+                id: editingProductId || makeId(),
+                name,
+                description,
+                ...priceData,
+                category,
+                image,
+                customisations
+            };
+
+            const previousProducts = products;
+
+            const updatedProducts = editingProductId
+                ? products.map(product =>
+                    String(product.id) === String(editingProductId)
+                        ? productData
+                        : product
+                )
+                : [...products, productData];
+
+            const originalText = saveProductBtn.textContent;
+
+            saveProductBtn.disabled = true;
+            saveProductBtn.textContent = "Saving...";
+
+            try {
+
+                await connection.saveProducts(updatedProducts);
+
+                // ALWAYS save a permanent local browser backup.
+                savePermanentStorage(PRODUCTS_KEY, updatedProducts);
+
+                products = updatedProducts;
+
+                renderProducts();
+                resetProductForm();
+
+                if (productForm) {
+                    productForm.hidden = true;
+                }
+
+                alert("Product saved successfully!");
+
+            } catch (error) {
+
+                console.error("Product save failed:", error);
+
+                products = previousProducts;
+
+                alert(
+                    "The product could not be saved. " +
+                    error.message
+                );
+
+            } finally {
+
+                saveProductBtn.disabled = false;
+                saveProductBtn.textContent = originalText;
+            }
+        });
     }
 
     // ==========================================
@@ -2062,10 +1792,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             customisationGroupsContainer.innerHTML = "";
 
-            const groups =
-                Array.isArray(product.customisations)
-                    ? product.customisations
-                    : [];
+            const groups = Array.isArray(product.customisations)
+                ? product.customisations
+                : [];
 
             groups.forEach(group => {
                 customisationGroupsContainer.appendChild(
@@ -2117,16 +1846,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         try {
 
-            await connection.saveProducts(
-                updatedProducts
-            );
+            await connection.saveProducts(updatedProducts);
 
-            if (connection.isLocalMode()) {
-                savePermanentStorage(
-                    PRODUCTS_KEY,
-                    updatedProducts
-                );
-            }
+            // ALWAYS update the permanent local browser backup.
+            savePermanentStorage(PRODUCTS_KEY, updatedProducts);
 
             products = updatedProducts;
 
@@ -2142,10 +1865,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         } catch (error) {
 
-            console.error(
-                "Product deletion failed:",
-                error
-            );
+            console.error("Product deletion failed:", error);
 
             products = previousProducts;
 
