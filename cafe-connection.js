@@ -1,32 +1,22 @@
-
 /* ============================================
    CAFE CUSTOMISER
    SHARED CONNECTION & AUTHENTICATION SYSTEM
 
-   PLATFORM AUTHENTICATION:
-   - Uses Café Customiser platform Supabase.
-
    LOCAL MODE:
-   - Business data stays in browser storage.
-   - Local Mode is the default.
-
-   SUPABASE OAUTH:
-   - Owner authorises Café Customiser.
-   - Owner selects their Supabase project.
-   - OAuth tokens remain encrypted server-side.
+   - IndexedDB is the primary storage for
+     business settings and products.
+   - localStorage remains as a compatibility
+     backup for existing website pages.
 
    PUBLIC MODE:
    - Uses cafe-data-gateway.
-   - Gateway must respond successfully.
-   - Local data is checked before migration.
    - Existing remote data is protected.
 
    IMPORTANT:
-   - Logging out never deletes business settings
-     or products.
+   - Logging out never deletes business data.
    - Customer authentication is separate.
    - Public customer order submission is not
-     implemented in this connection system yet.
+     implemented yet.
 ============================================ */
 
 (function () {
@@ -44,8 +34,14 @@
         currentOrder: "brewCurrentOrder"
     };
 
+    const DATABASE_NAME = "CafeCustomiserDatabase";
+    const DATABASE_VERSION = 1;
+    const OBJECT_STORE = "businessData";
+
     const GATEWAY_FUNCTION = "cafe-data-gateway";
     const OAUTH_FUNCTION = "supabase-oauth";
+
+    let databasePromise = null;
 
     let platformClient = null;
     let platformConfigIdentifier = "";
@@ -62,11 +58,209 @@
     };
 
     // ==========================================
-    // 2. STORAGE HELPERS
+    // 2. INDEXEDDB STORAGE
+    // ==========================================
+
+    function openDatabase() {
+
+        if (!("indexedDB" in window)) {
+            return Promise.reject(
+                new Error(
+                    "This browser does not support IndexedDB."
+                )
+            );
+        }
+
+        if (databasePromise) {
+            return databasePromise;
+        }
+
+        databasePromise = new Promise((resolve, reject) => {
+
+            const request = indexedDB.open(
+                DATABASE_NAME,
+                DATABASE_VERSION
+            );
+
+            request.onupgradeneeded = event => {
+
+                const db = event.target.result;
+
+                if (!db.objectStoreNames.contains(OBJECT_STORE)) {
+                    db.createObjectStore(OBJECT_STORE);
+                }
+            };
+
+            request.onsuccess = () => {
+                resolve(request.result);
+            };
+
+            request.onerror = () => {
+                databasePromise = null;
+
+                reject(
+                    request.error ||
+                    new Error("Could not open local database.")
+                );
+            };
+
+            request.onblocked = () => {
+                databasePromise = null;
+
+                reject(
+                    new Error(
+                        "The local database is blocked. Close other Café Customiser tabs and try again."
+                    )
+                );
+            };
+        });
+
+        return databasePromise;
+    }
+
+    async function readPersistentStorage(key, fallback) {
+
+        const db = await openDatabase();
+
+        return new Promise((resolve, reject) => {
+
+            const transaction = db.transaction(
+                OBJECT_STORE,
+                "readonly"
+            );
+
+            const store = transaction.objectStore(OBJECT_STORE);
+            const request = store.get(key);
+
+            request.onsuccess = () => {
+
+                if (request.result !== undefined) {
+                    resolve(request.result);
+                    return;
+                }
+
+                // Recover older data from localStorage.
+                const oldData = readStorage(key, fallback);
+
+                resolve(oldData);
+            };
+
+            request.onerror = () => {
+                reject(
+                    request.error ||
+                    new Error("Could not read saved business data.")
+                );
+            };
+        });
+    }
+
+    async function writePersistentStorage(key, value) {
+
+        const db = await openDatabase();
+
+        return new Promise((resolve, reject) => {
+
+            const transaction = db.transaction(
+                OBJECT_STORE,
+                "readwrite"
+            );
+
+            const store = transaction.objectStore(OBJECT_STORE);
+
+            store.put(value, key);
+
+            transaction.oncomplete = () => {
+
+                // Keep compatibility with existing pages.
+                try {
+                    localStorage.setItem(
+                        key,
+                        JSON.stringify(value)
+                    );
+                } catch (error) {
+                    console.warn(
+                        "Local compatibility backup failed:",
+                        error
+                    );
+                }
+
+                resolve(value);
+            };
+
+            transaction.onerror = () => {
+                reject(
+                    transaction.error ||
+                    new Error("Could not save business data.")
+                );
+            };
+
+            transaction.onabort = () => {
+                reject(
+                    transaction.error ||
+                    new Error("The business data save was interrupted.")
+                );
+            };
+        });
+    }
+
+    async function removePersistentStorage(key) {
+
+        const db = await openDatabase();
+
+        return new Promise((resolve, reject) => {
+
+            const transaction = db.transaction(
+                OBJECT_STORE,
+                "readwrite"
+            );
+
+            transaction.objectStore(OBJECT_STORE).delete(key);
+
+            transaction.oncomplete = () => {
+                resolve(true);
+            };
+
+            transaction.onerror = () => {
+                reject(transaction.error);
+            };
+        });
+    }
+
+    async function requestPersistentBrowserStorage() {
+
+        if (
+            navigator.storage &&
+            typeof navigator.storage.persist === "function"
+        ) {
+            try {
+                const granted = await navigator.storage.persist();
+
+                console.info(
+                    "Persistent browser storage:",
+                    granted ? "Granted" : "Not granted"
+                );
+
+                return granted;
+
+            } catch (error) {
+                console.warn(
+                    "Could not request persistent storage:",
+                    error
+                );
+            }
+        }
+
+        return false;
+    }
+
+    // ==========================================
+    // 3. LEGACY STORAGE HELPERS
     // ==========================================
 
     function readStorage(key, fallback) {
+
         try {
+
             const value = localStorage.getItem(key);
 
             return value === null
@@ -74,6 +268,7 @@
                 : JSON.parse(value);
 
         } catch (error) {
+
             console.error(
                 "Storage read failed:",
                 key,
@@ -85,6 +280,7 @@
     }
 
     function writeStorage(key, value) {
+
         localStorage.setItem(
             key,
             JSON.stringify(value)
@@ -121,6 +317,7 @@
     }
 
     function setConnectionStatus(updates) {
+
         connectionStatus = {
             ...connectionStatus,
             ...updates,
@@ -129,6 +326,7 @@
     }
 
     function getConnectionStatus() {
+
         return {
             ...connectionStatus,
             mode: currentMode,
@@ -139,10 +337,11 @@
     }
 
     // ==========================================
-    // 3. PLATFORM SUPABASE CONFIGURATION
+    // 4. PLATFORM SUPABASE CONFIGURATION
     // ==========================================
 
     function normaliseSupabaseUrl(url) {
+
         return String(url || "")
             .trim()
             .replace(/\/+$/, "")
@@ -150,7 +349,9 @@
     }
 
     function isValidSupabaseUrl(url) {
+
         try {
+
             const parsed = new URL(url);
 
             return (
@@ -164,18 +365,14 @@
     }
 
     function getPlatformConfig() {
-        const config =
-            window.CAFE_PUBLIC_CONFIG || {};
+
+        const config = window.CAFE_PUBLIC_CONFIG || {};
 
         const supabaseUrl =
-            normaliseSupabaseUrl(
-                config.supabaseUrl
-            );
+            normaliseSupabaseUrl(config.supabaseUrl);
 
         const supabasePublishableKey =
-            String(
-                config.supabasePublishableKey || ""
-            ).trim();
+            String(config.supabasePublishableKey || "").trim();
 
         if (
             !supabaseUrl ||
@@ -194,7 +391,7 @@
     }
 
     // ==========================================
-    // 4. MODE
+    // 5. MODE
     // ==========================================
 
     function getMode() {
@@ -210,16 +407,18 @@
     }
 
     // ==========================================
-    // 5. PLATFORM SUPABASE CLIENT
+    // 6. PLATFORM SUPABASE CLIENT
     // ==========================================
 
     async function loadSupabaseLibrary() {
+
         return import(
             "https://esm.sh/@supabase/supabase-js@2"
         );
     }
 
     async function getPlatformSupabase() {
+
         const config = getPlatformConfig();
 
         const identifier =
@@ -258,10 +457,11 @@
     }
 
     // ==========================================
-    // 6. OWNER AUTHENTICATION
+    // 7. OWNER AUTHENTICATION
     // ==========================================
 
     async function getCurrentUser() {
+
         const client = await getPlatformSupabase();
 
         const { data, error } =
@@ -275,6 +475,7 @@
     }
 
     async function getOwnerStatus() {
+
         const user = await getCurrentUser();
 
         if (!user) {
@@ -297,18 +498,18 @@
     }
 
     async function isOwner() {
+
         const status = await getOwnerStatus();
 
         return status.isOwner === true;
     }
 
     async function requireOwner() {
+
         const status = await getOwnerStatus();
 
         if (!status.authenticated) {
-            throw new Error(
-                "Please log in to continue."
-            );
+            throw new Error("Please log in to continue.");
         }
 
         if (!status.isOwner) {
@@ -326,6 +527,7 @@
         fullName = "",
         emailRedirectTo
     }) {
+
         if (!email || !password) {
             throw new Error(
                 "Email and password are required."
@@ -346,9 +548,7 @@
                 password,
                 options: {
                     data: {
-                        full_name: String(
-                            fullName || ""
-                        ).trim()
+                        full_name: String(fullName || "").trim()
                     },
                     emailRedirectTo
                 }
@@ -360,6 +560,7 @@
     }
 
     async function signIn(email, password) {
+
         const client = await getPlatformSupabase();
 
         const { data, error } =
@@ -380,23 +581,19 @@
             migration: "checking"
         });
 
-        // Login succeeds even if the optional
-        // buyer Supabase connection is unavailable.
         await refreshConnectionMode();
 
         return data;
     }
 
     async function signOut() {
+
         const client = await getPlatformSupabase();
 
-        const { error } =
-            await client.auth.signOut();
+        const { error } = await client.auth.signOut();
 
         if (error) throw error;
 
-        // Reset connection mode only.
-        // DO NOT delete business settings/products.
         currentMode = "local";
         initializationPromise = null;
 
@@ -412,10 +609,8 @@
         return true;
     }
 
-    async function sendPasswordReset(
-        email,
-        redirectTo
-    ) {
+    async function sendPasswordReset(email, redirectTo) {
+
         const client = await getPlatformSupabase();
 
         const { error } =
@@ -430,6 +625,7 @@
     }
 
     async function updatePassword(password) {
+
         if (!password || password.length < 8) {
             throw new Error(
                 "Your password must contain at least 8 characters."
@@ -439,9 +635,7 @@
         const client = await getPlatformSupabase();
 
         const { data, error } =
-            await client.auth.updateUser({
-                password
-            });
+            await client.auth.updateUser({ password });
 
         if (error) throw error;
 
@@ -449,10 +643,11 @@
     }
 
     // ==========================================
-    // 7. SUPABASE OAUTH
+    // 8. SUPABASE OAUTH
     // ==========================================
 
     async function invokeOAuth(body) {
+
         const client = await getPlatformSupabase();
 
         const { data, error } =
@@ -462,11 +657,6 @@
             );
 
         if (error) {
-            console.error(
-                "Supabase OAuth error:",
-                error
-            );
-
             throw new Error(
                 error.message ||
                 "The Supabase connection request failed."
@@ -479,10 +669,7 @@
             );
         }
 
-        if (
-            data.success === false ||
-            data.error
-        ) {
+        if (data.success === false || data.error) {
             throw new Error(
                 data.error ||
                 data.message ||
@@ -494,6 +681,7 @@
     }
 
     async function startSupabaseConnection() {
+
         await requireOwner();
 
         const data = await invokeOAuth({
@@ -510,6 +698,7 @@
     }
 
     async function listSupabaseProjects() {
+
         await requireOwner();
 
         const data = await invokeOAuth({
@@ -520,17 +709,15 @@
             projects: Array.isArray(data.projects)
                 ? data.projects
                 : [],
-
-            selectedProject:
-                data.selected_project || null
+            selectedProject: data.selected_project || null
         };
     }
 
     async function selectSupabaseProject(projectRef) {
+
         await requireOwner();
 
-        const ref = String(projectRef || "")
-            .trim();
+        const ref = String(projectRef || "").trim();
 
         if (!/^[a-z0-9]{20}$/.test(ref)) {
             throw new Error(
@@ -552,13 +739,11 @@
     }
 
     // ==========================================
-    // 8. SECURE GATEWAY REQUEST
+    // 9. SECURE GATEWAY
     // ==========================================
 
-    async function invokeGateway(
-        action,
-        payload = {}
-    ) {
+    async function invokeGateway(action, payload = {}) {
+
         await requireOwner();
 
         const client = await getPlatformSupabase();
@@ -575,11 +760,6 @@
             );
 
         if (error) {
-            console.error(
-                "Café Customiser gateway error:",
-                error
-            );
-
             throw new Error(
                 error.message ||
                 "The secure data request could not be completed."
@@ -592,10 +772,7 @@
             );
         }
 
-        if (
-            data.success === false ||
-            data.error
-        ) {
+        if (data.success === false || data.error) {
             throw new Error(
                 data.error ||
                 data.message ||
@@ -606,30 +783,23 @@
         return data;
     }
 
-    async function callPublicGateway(
-        action,
-        payload = {}
-    ) {
+    async function callPublicGateway(action, payload = {}) {
+
         if (!isPublicMode()) {
             throw new Error(
                 "Public Mode is not enabled. Your information is still stored locally."
             );
         }
 
-        return await invokeGateway(
-            action,
-            payload
-        );
+        return await invokeGateway(action, payload);
     }
 
     // ==========================================
-    // 9. LOCAL DATA MIGRATION
+    // 10. LOCAL DATA MIGRATION
     // ==========================================
 
-    function getMigrationKey(
-        ownerId,
-        projectRef
-    ) {
+    function getMigrationKey(ownerId, projectRef) {
+
         return (
             "cafePublicMigration:" +
             ownerId +
@@ -638,32 +808,15 @@
         );
     }
 
-    async function migrateLocalData(
-        ownerId,
-        projectRef
-    ) {
-        const migrationKey = getMigrationKey(
-            ownerId,
-            projectRef
-        );
+    async function migrateLocalData(ownerId, projectRef) {
 
-        // Preserve and inspect browser data first.
-        // Never remove these records during migration.
-
-        const hasLocalSettings = hasStorage(
-            STORAGE_KEYS.settings
-        );
-
-        const hasLocalProducts = hasStorage(
-            STORAGE_KEYS.products
-        );
-
-        const localSettings = readStorage(
+        // Read the primary IndexedDB copy first.
+        const localSettings = await readPersistentStorage(
             STORAGE_KEYS.settings,
             {}
         );
 
-        const localProducts = readStorage(
+        const localProducts = await readPersistentStorage(
             STORAGE_KEYS.products,
             []
         );
@@ -680,7 +833,6 @@
             );
         }
 
-        // Check that the selected project is reachable.
         const remoteSettingsResult =
             await invokeGateway("get_settings");
 
@@ -699,10 +851,10 @@
             hasObjectContent(remoteSettings) ||
             remoteProducts.length > 0;
 
-        // Protect existing remote data.
         if (remoteHasData) {
+
             localStorage.setItem(
-                migrationKey,
+                getMigrationKey(ownerId, projectRef),
                 "complete"
             );
 
@@ -718,8 +870,6 @@
             hasObjectContent(localSettings) ||
             localProducts.length > 0;
 
-        // Do not permanently mark an empty browser
-        // as migrated. The owner may add data later.
         if (!localHasData) {
             return {
                 migrated: false,
@@ -729,35 +879,22 @@
             };
         }
 
-        // Transfer local settings if available.
-        if (
-            hasLocalSettings &&
-            hasObjectContent(localSettings)
-        ) {
+        if (hasObjectContent(localSettings)) {
             await invokeGateway(
                 "save_settings",
-                {
-                    settings: localSettings
-                }
+                { settings: localSettings }
             );
         }
 
-        // Transfer local products if available.
-        if (
-            hasLocalProducts &&
-            localProducts.length > 0
-        ) {
+        if (localProducts.length > 0) {
             await invokeGateway(
                 "save_products",
-                {
-                    products: localProducts
-                }
+                { products: localProducts }
             );
         }
 
-        // Mark complete only after successful saves.
         localStorage.setItem(
-            migrationKey,
+            getMigrationKey(ownerId, projectRef),
             "complete"
         );
 
@@ -770,11 +907,11 @@
     }
 
     // ==========================================
-    // 10. DETECT CONNECTION AND MODE
+    // 11. CONNECTION MODE
     // ==========================================
 
     async function refreshConnectionMode() {
-        // Always begin in Local Mode.
+
         currentMode = "local";
 
         setConnectionStatus({
@@ -787,9 +924,11 @@
         });
 
         try {
+
             const user = await getCurrentUser();
 
             if (!user) {
+
                 setConnectionStatus({
                     connected: false,
                     project: null,
@@ -802,8 +941,6 @@
                 return "local";
             }
 
-            // Check whether a buyer project has
-            // actually been selected.
             const data = await invokeOAuth({
                 action: "list_projects"
             });
@@ -811,11 +948,11 @@
             const selectedProject =
                 data.selected_project || null;
 
-            // No selected project = Local Mode.
             if (
                 !selectedProject ||
                 !selectedProject.ref
             ) {
+
                 currentMode = "local";
 
                 setConnectionStatus({
@@ -830,11 +967,7 @@
                 return "local";
             }
 
-            if (
-                !/^[a-z0-9]{20}$/.test(
-                    selectedProject.ref
-                )
-            ) {
+            if (!/^[a-z0-9]{20}$/.test(selectedProject.ref)) {
                 throw new Error(
                     "The selected Supabase project is invalid."
                 );
@@ -849,16 +982,12 @@
                 migration: "checking"
             });
 
-            // Verify gateway access and safely
-            // migrate browser data if appropriate.
             const migrationResult =
                 await migrateLocalData(
                     user.id,
                     selectedProject.ref
                 );
 
-            // Enable Public Mode only after the
-            // gateway checks have succeeded.
             currentMode = "public";
 
             setConnectionStatus({
@@ -876,13 +1005,12 @@
             return "public";
 
         } catch (error) {
+
             console.error(
                 "Connection check failed. Using Local Mode:",
                 error
             );
 
-            // Any connection failure returns
-            // the system to browser storage.
             currentMode = "local";
 
             setConnectionStatus({
@@ -890,9 +1018,7 @@
                 project: null,
                 message:
                     "Supabase is unavailable. Your business data will use browser storage.",
-                error:
-                    error.message ||
-                    "The connection could not be completed.",
+                error: error.message || "Connection check failed.",
                 migration: "failed"
             });
 
@@ -901,23 +1027,28 @@
     }
 
     // ==========================================
-    // 11. INITIALISE CONNECTION
+    // 12. INITIALISE
     // ==========================================
 
     async function initialize() {
+
         if (initializationPromise) {
             return initializationPromise;
         }
 
         initializationPromise = (async function () {
+
+            await openDatabase();
+            await requestPersistentBrowserStorage();
+
             await getPlatformSupabase();
 
-            // Local Mode is the starting point.
             currentMode = "local";
 
             const user = await getCurrentUser();
 
             if (!user) {
+
                 setConnectionStatus({
                     connected: false,
                     project: null,
@@ -933,12 +1064,15 @@
             await refreshConnectionMode();
 
             return true;
+
         })();
 
         try {
+
             return await initializationPromise;
 
         } catch (error) {
+
             initializationPromise = null;
             currentMode = "local";
 
@@ -956,12 +1090,14 @@
     }
 
     // ==========================================
-    // 12. BUSINESS SETTINGS
+    // 13. BUSINESS SETTINGS
     // ==========================================
 
     async function getSettings() {
+
         if (isLocalMode()) {
-            return readStorage(
+
+            return await readPersistentStorage(
                 STORAGE_KEYS.settings,
                 {}
             );
@@ -975,26 +1111,25 @@
     }
 
     async function getLocalSettings() {
-        return readStorage(
+
+        return await readPersistentStorage(
             STORAGE_KEYS.settings,
             {}
         );
     }
 
     async function saveSettings(settings) {
+
         if (!isPlainObject(settings)) {
-            throw new Error(
-                "Invalid business settings."
-            );
+            throw new Error("Invalid business settings.");
         }
 
         if (isLocalMode()) {
-            writeStorage(
+
+            return await writePersistentStorage(
                 STORAGE_KEYS.settings,
                 settings
             );
-
-            return settings;
         }
 
         const result = await callPublicGateway(
@@ -1006,12 +1141,14 @@
     }
 
     // ==========================================
-    // 13. PRODUCTS
+    // 14. PRODUCTS
     // ==========================================
 
     async function getProducts() {
+
         if (isLocalMode()) {
-            return readStorage(
+
+            return await readPersistentStorage(
                 STORAGE_KEYS.products,
                 []
             );
@@ -1027,6 +1164,7 @@
     }
 
     async function saveProducts(products) {
+
         if (!Array.isArray(products)) {
             throw new Error(
                 "Products must be supplied as an array."
@@ -1034,12 +1172,11 @@
         }
 
         if (isLocalMode()) {
-            writeStorage(
+
+            return await writePersistentStorage(
                 STORAGE_KEYS.products,
                 products
             );
-
-            return products;
         }
 
         const result = await callPublicGateway(
@@ -1053,27 +1190,22 @@
     }
 
     // ==========================================
-    // 14. CART
+    // 15. CART
     // ==========================================
 
     function getCart() {
-        return readStorage(
-            STORAGE_KEYS.cart,
-            []
-        );
+        return readStorage(STORAGE_KEYS.cart, []);
     }
 
     function saveCart(cart) {
+
         if (!Array.isArray(cart)) {
             throw new Error(
                 "Your cart must be an array."
             );
         }
 
-        writeStorage(
-            STORAGE_KEYS.cart,
-            cart
-        );
+        writeStorage(STORAGE_KEYS.cart, cart);
 
         return cart;
     }
@@ -1083,17 +1215,15 @@
     }
 
     // ==========================================
-    // 15. CURRENT ORDER
+    // 16. CURRENT ORDER
     // ==========================================
 
     function getCurrentOrder() {
-        return readStorage(
-            STORAGE_KEYS.currentOrder,
-            null
-        );
+        return readStorage(STORAGE_KEYS.currentOrder, null);
     }
 
     function saveCurrentOrder(order) {
+
         writeStorage(
             STORAGE_KEYS.currentOrder,
             order
@@ -1103,49 +1233,42 @@
     }
 
     function clearCurrentOrder() {
-        removeStorage(
-            STORAGE_KEYS.currentOrder
-        );
+        removeStorage(STORAGE_KEYS.currentOrder);
     }
 
     // ==========================================
-    // 16. LOCAL ORDERS
+    // 17. LOCAL ORDERS
     // ==========================================
 
     function getLocalOrders() {
-        return readStorage(
-            STORAGE_KEYS.orders,
-            []
-        );
+        return readStorage(STORAGE_KEYS.orders, []);
     }
 
     function saveLocalOrders(orders) {
+
         if (!Array.isArray(orders)) {
             throw new Error(
                 "Orders must be supplied as an array."
             );
         }
 
-        writeStorage(
-            STORAGE_KEYS.orders,
-            orders
-        );
+        writeStorage(STORAGE_KEYS.orders, orders);
 
         return orders;
     }
 
     // ==========================================
-    // 17. CREATE ORDER
+    // 18. CREATE ORDER
     // ==========================================
 
     async function saveOrder(order) {
+
         if (!isPlainObject(order)) {
-            throw new Error(
-                "Invalid order information."
-            );
+            throw new Error("Invalid order information.");
         }
 
         if (isLocalMode()) {
+
             const orders = getLocalOrders();
 
             orders.unshift(order);
@@ -1161,10 +1284,11 @@
     }
 
     // ==========================================
-    // 18. READ PUBLIC ORDERS
+    // 19. READ PUBLIC ORDERS
     // ==========================================
 
     async function getPublicOrders() {
+
         const result = await callPublicGateway(
             "get_orders"
         );
@@ -1175,31 +1299,26 @@
     }
 
     // ==========================================
-    // 19. UPDATE ORDER STATUS
+    // 20. UPDATE ORDER STATUS
     // ==========================================
 
-    async function updateOrderStatus(
-        orderId,
-        status
-    ) {
+    async function updateOrderStatus(orderId, status) {
+
         if (isLocalMode()) {
+
             const orders = getLocalOrders();
 
-            const updatedOrders = orders.map(
-                order => {
-                    const matches =
-                        String(order.id) ===
-                            String(orderId) ||
-                        String(order.orderNumber) ===
-                            String(orderId) ||
-                        String(order.order_number) ===
-                            String(orderId);
+            const updatedOrders = orders.map(order => {
 
-                    return matches
-                        ? { ...order, status }
-                        : order;
-                }
-            );
+                const matches =
+                    String(order.id) === String(orderId) ||
+                    String(order.orderNumber) === String(orderId) ||
+                    String(order.order_number) === String(orderId);
+
+                return matches
+                    ? { ...order, status }
+                    : order;
+            });
 
             saveLocalOrders(updatedOrders);
 
@@ -1216,11 +1335,11 @@
     }
 
     // ==========================================
-    // 20. EXPOSE SHARED CONNECTION API
+    // 21. EXPOSE API
     // ==========================================
 
     window.CafeConnection = {
-        // Initialisation and connection status
+
         initialize,
         refreshConnectionMode,
         getConnectionStatus,
@@ -1229,18 +1348,15 @@
         isPublicMode,
         isLocalMode,
 
-        // Platform Supabase
         getSupabase,
         getPlatformSupabase,
         getPlatformConfig,
 
-        // OAuth
         invokeOAuth,
         startSupabaseConnection,
         listSupabaseProjects,
         selectSupabaseProject,
 
-        // Authentication
         signUp,
         signIn,
         signOut,
@@ -1248,34 +1364,27 @@
         sendPasswordReset,
         updatePassword,
 
-        // Owner verification
         getOwnerStatus,
         isOwner,
         requireOwner,
 
-        // Gateway
         callPublicGateway,
 
-        // Settings
         getSettings,
         getLocalSettings,
         saveSettings,
 
-        // Products
         getProducts,
         saveProducts,
 
-        // Cart
         getCart,
         saveCart,
         clearCart,
 
-        // Current order
         getCurrentOrder,
         saveCurrentOrder,
         clearCurrentOrder,
 
-        // Orders
         getLocalOrders,
         saveLocalOrders,
         saveOrder,
