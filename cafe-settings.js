@@ -894,11 +894,15 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             try {
 
-                await connection.saveSettings(newSettings);
+                // Save settings and receive the permanent Business ID.
+                const savedSettings =
+                    await connection.saveSettings(newSettings);
 
-                savePermanentStorage(SETTINGS_KEY, newSettings);
+                // Save the returned settings, including businessId.
+                savePermanentStorage(SETTINGS_KEY, savedSettings);
 
-                settings = newSettings;
+                // Update the current settings in memory.
+                settings = savedSettings;
 
                 showMessage(
                     saveMessage,
