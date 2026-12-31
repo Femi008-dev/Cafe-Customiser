@@ -1,3 +1,4 @@
+
 document.addEventListener("DOMContentLoaded", async () => {
 
     "use strict";
@@ -112,14 +113,6 @@ document.addEventListener("DOMContentLoaded", async () => {
             products = [];
         }
 
-        /*
-         * Keep the local backup available even when the
-         * connection system is currently using Public Mode.
-         *
-         * Do not overwrite an existing local backup with
-         * empty data.
-         */
-
         const existingLocalSettings =
             readPermanentStorage(SETTINGS_KEY, null);
 
@@ -179,7 +172,96 @@ document.addEventListener("DOMContentLoaded", async () => {
     const saveMessage = getElement("saveMessage");
 
     // ==========================================
-    // 5. REWARDS PROGRAMME
+    // 5. PAYMENT SETTINGS
+    // ==========================================
+
+    const paymentMethod = getElement("paymentMethod");
+
+    const paystackSettings = getElement("paystackSettings");
+    const bankTransferSettings = getElement("bankTransferSettings");
+
+    const paystackEmail = getElement("paystackEmail");
+    const paystackConnectionStatus = getElement("paystackConnectionStatus");
+    const connectPaystackBtn = getElement("connectPaystackBtn");
+
+    const bankName = getElement("bankName");
+    const accountName = getElement("accountName");
+    const accountNumber = getElement("accountNumber");
+    const transferInstructions = getElement("transferInstructions");
+
+    function updatePaymentVisibility() {
+
+        const selectedMethod = paymentMethod?.value || "none";
+
+        if (paystackSettings) {
+            paystackSettings.hidden = !(
+                selectedMethod === "paystack" ||
+                selectedMethod === "both"
+            );
+        }
+
+        if (bankTransferSettings) {
+            bankTransferSettings.hidden = !(
+                selectedMethod === "bank_transfer" ||
+                selectedMethod === "both"
+            );
+        }
+    }
+
+    function restorePaymentSettings() {
+
+        setValue(
+            "paymentMethod",
+            settings.paymentMethod || "none"
+        );
+
+        setValue(
+            "paystackEmail",
+            settings.paystackEmail || ""
+        );
+
+        setValue(
+            "bankName",
+            settings.bankName || ""
+        );
+
+        setValue(
+            "accountName",
+            settings.accountName || ""
+        );
+
+        setValue(
+            "accountNumber",
+            settings.accountNumber || ""
+        );
+
+        setValue(
+            "transferInstructions",
+            settings.transferInstructions || ""
+        );
+
+        updatePaymentVisibility();
+
+        if (paystackConnectionStatus) {
+
+            paystackConnectionStatus.textContent =
+                settings.paystackConnected === true
+                    ? "Paystack connection status is recorded. Verify the connection before accepting payments."
+                    : "Your Paystack account has not been connected yet.";
+        }
+    }
+
+    if (paymentMethod) {
+        paymentMethod.addEventListener(
+            "change",
+            updatePaymentVisibility
+        );
+    }
+
+    restorePaymentSettings();
+
+    // ==========================================
+    // 6. REWARDS PROGRAMME
     // ==========================================
 
     const rewardsEnabled = getElement("rewardsEnabled");
@@ -220,7 +302,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 6. SUPABASE CONNECTION ELEMENTS
+    // 7. SUPABASE CONNECTION ELEMENTS
     // ==========================================
 
     const supabaseConnectionStatus = getElement("supabaseConnectionStatus");
@@ -234,7 +316,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     let selectedSupabaseProject = null;
 
     // ==========================================
-    // 7. SUPABASE OAUTH HELPERS
+    // 8. SUPABASE OAUTH HELPERS
     // ==========================================
 
     async function getPlatformClient() {
@@ -303,7 +385,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 8. CONNECT SUPABASE ACCOUNT
+    // 9. CONNECT SUPABASE ACCOUNT
     // ==========================================
 
     async function connectSupabaseAccount() {
@@ -343,7 +425,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 9. LOAD SUPABASE PROJECTS
+    // 10. LOAD SUPABASE PROJECTS
     // ==========================================
 
     async function loadSupabaseProjects() {
@@ -415,7 +497,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 10. SELECT SUPABASE PROJECT
+    // 11. SELECT SUPABASE PROJECT
     // ==========================================
 
     async function selectSupabaseProject() {
@@ -482,7 +564,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 11. HANDLE OAUTH RETURN
+    // 12. HANDLE OAUTH RETURN
     // ==========================================
 
     async function checkSupabaseOAuthReturn() {
@@ -521,7 +603,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 12. HOMEPAGE CONTENT
+    // 13. HOMEPAGE CONTENT
     // ==========================================
 
     const homepageFields = [
@@ -547,7 +629,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 13. IMAGE UPLOAD
+    // 14. IMAGE UPLOAD
     // ==========================================
 
     function handleImageUpload(input, callback, maxSize, errorMessage) {
@@ -585,7 +667,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 14. HERO IMAGE
+    // 15. HERO IMAGE
     // ==========================================
 
     const heroImage = getElement("heroImage");
@@ -618,7 +700,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     );
 
     // ==========================================
-    // 15. RESTORE BUSINESS INFORMATION
+    // 16. RESTORE BUSINESS INFORMATION
     // ==========================================
 
     setValue("businessName", settings.businessName);
@@ -633,7 +715,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     setValue("deliveryFee", settings.deliveryFee ?? "");
 
     // ==========================================
-    // 16. BUSINESS LOGO
+    // 17. BUSINESS LOGO
     // ==========================================
 
     function displayLogo(image) {
@@ -673,7 +755,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     );
 
     // ==========================================
-    // 17. SAVE MAIN WEBSITE SETTINGS
+    // 18. SAVE MAIN WEBSITE SETTINGS
     // ==========================================
 
     if (saveSettingsBtn) {
@@ -695,6 +777,47 @@ document.addEventListener("DOMContentLoaded", async () => {
                 return;
             }
 
+            // PAYMENT VALIDATION
+
+            const selectedPaymentMethod =
+                paymentMethod?.value || "none";
+
+            if (
+                !["none", "paystack", "bank_transfer", "both"]
+                    .includes(selectedPaymentMethod)
+            ) {
+                alert("Please select a valid payment method.");
+                paymentMethod?.focus();
+                return;
+            }
+
+            const usesBankTransfer =
+                selectedPaymentMethod === "bank_transfer" ||
+                selectedPaymentMethod === "both";
+
+            if (usesBankTransfer) {
+
+                if (!getValue("bankName")) {
+                    alert("Please enter your bank name.");
+                    bankName?.focus();
+                    return;
+                }
+
+                if (!getValue("accountName")) {
+                    alert("Please enter your account name.");
+                    accountName?.focus();
+                    return;
+                }
+
+                const accountNumberValue = getValue("accountNumber");
+
+                if (!/^\d{10}$/.test(accountNumberValue)) {
+                    alert("Please enter a valid 10-digit bank account number.");
+                    accountNumber?.focus();
+                    return;
+                }
+            }
+
             const newSettings = {
                 ...settings,
 
@@ -711,6 +834,19 @@ document.addEventListener("DOMContentLoaded", async () => {
 
                 deliveryFee: feeAmount,
                 heroImage: uploadedHeroImage,
+
+                // PAYMENT SETTINGS
+
+                paymentMethod: selectedPaymentMethod,
+
+                paystackEmail: getValue("paystackEmail"),
+
+                bankName: getValue("bankName"),
+                accountName: getValue("accountName"),
+                accountNumber: getValue("accountNumber"),
+
+                transferInstructions:
+                    getValue("transferInstructions"),
 
                 rewardsEnabled: rewardsEnabled?.value === "true",
 
@@ -798,7 +934,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 18. PRODUCT MANAGER ELEMENTS
+    // 19. PRODUCT MANAGER ELEMENTS
     // ==========================================
 
     const addProductBtn = getElement("addProductBtn");
@@ -830,7 +966,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const addGroupButton = getElement("addCustomisationGroupBtn");
 
     // ==========================================
-    // 19. PRICING DISPLAY
+    // 20. PRICING DISPLAY
     // ==========================================
 
     function updatePricingDisplay() {
@@ -853,7 +989,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     updatePricingDisplay();
 
     // ==========================================
-    // 20. CUSTOMISATION STYLES
+    // 21. CUSTOMISATION STYLES
     // ==========================================
 
     const customisationStyles = document.createElement("style");
@@ -1012,7 +1148,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.head.appendChild(customisationStyles);
 
     // ==========================================
-    // 21. CREATE CUSTOMISATION OPTION
+    // 22. CREATE CUSTOMISATION OPTION
     // ==========================================
 
     function createCustomisationOption(option = {}) {
@@ -1091,7 +1227,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 22. CREATE CUSTOMISATION GROUP
+    // 23. CREATE CUSTOMISATION GROUP
     // ==========================================
 
     function createCustomisationGroup(group = {}) {
@@ -1156,7 +1292,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 23. ADD CUSTOMISATION GROUP
+    // 24. ADD CUSTOMISATION GROUP
     // ==========================================
 
     if (addGroupButton && customisationGroupsContainer) {
@@ -1169,7 +1305,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 24. READ CUSTOMISATION GROUPS
+    // 25. READ CUSTOMISATION GROUPS
     // ==========================================
 
     function getCustomisationGroups() {
@@ -1266,7 +1402,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 25. PRODUCT IMAGE UPLOAD
+    // 26. PRODUCT IMAGE UPLOAD
     // ==========================================
 
     handleImageUpload(
@@ -1285,7 +1421,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     );
 
     // ==========================================
-    // 26. RESET PRODUCT FORM
+    // 27. RESET PRODUCT FORM
     // ==========================================
 
     function resetProductForm() {
@@ -1328,7 +1464,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 27. OPEN PRODUCT FORM
+    // 28. OPEN PRODUCT FORM
     // ==========================================
 
     if (addProductBtn && productForm) {
@@ -1348,7 +1484,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 28. CLOSE PRODUCT FORM
+    // 29. CLOSE PRODUCT FORM
     // ==========================================
 
     if (cancelProductBtn && productForm) {
@@ -1360,7 +1496,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 29. PRODUCT PRICE DISPLAY
+    // 30. PRODUCT PRICE DISPLAY
     // ==========================================
 
     function getProductPriceDescription(product) {
@@ -1398,7 +1534,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 30. RENDER PRODUCTS
+    // 31. RENDER PRODUCTS
     // ==========================================
 
     function renderProducts() {
@@ -1484,7 +1620,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 31. GET SAVED PRICING TYPE
+    // 32. GET SAVED PRICING TYPE
     // ==========================================
 
     function getSavedPricingType(product) {
@@ -1497,7 +1633,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 32. SAVE NEW OR EDITED PRODUCT
+    // 33. SAVE NEW OR EDITED PRODUCT
     // ==========================================
 
     if (saveProductBtn) {
@@ -1621,7 +1757,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
                 await connection.saveProducts(updatedProducts);
 
-                // ALWAYS save a permanent local browser backup.
                 savePermanentStorage(PRODUCTS_KEY, updatedProducts);
 
                 products = updatedProducts;
@@ -1655,7 +1790,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 33. EDIT PRODUCT
+    // 34. EDIT PRODUCT
     // ==========================================
 
     function editProduct(id) {
@@ -1734,7 +1869,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 34. DELETE PRODUCT
+    // 35. DELETE PRODUCT
     // ==========================================
 
     async function deleteProduct(id) {
@@ -1762,7 +1897,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             await connection.saveProducts(updatedProducts);
 
-            // ALWAYS update the permanent local browser backup.
             savePermanentStorage(PRODUCTS_KEY, updatedProducts);
 
             products = updatedProducts;
@@ -1791,16 +1925,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 35. FINISH LOADING SETTINGS
+    // 36. FINISH LOADING SETTINGS
     // ==========================================
 
     restoreRewardsSettings();
     restoreHomepageFields();
+    restorePaymentSettings();
 
     renderProducts();
 
     // ==========================================
-    // 36. CHECK SUPABASE CONNECTION
+    // 37. CHECK SUPABASE CONNECTION
     // ==========================================
 
     if (
