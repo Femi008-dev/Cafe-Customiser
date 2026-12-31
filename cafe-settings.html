@@ -38,14 +38,24 @@
         }
 
         #connectSupabaseBtn,
-        #selectSupabaseProjectBtn {
+        #selectSupabaseProjectBtn,
+        #connectPaystackBtn {
             cursor: pointer;
         }
 
         #connectSupabaseBtn:disabled,
-        #selectSupabaseProjectBtn:disabled {
+        #selectSupabaseProjectBtn:disabled,
+        #connectPaystackBtn:disabled {
             opacity: 0.6;
             cursor: not-allowed;
+        }
+
+        #paymentSettings .connection-section {
+            margin-top: 24px;
+        }
+
+        #paymentSettings .field-help {
+            margin-top: 8px;
         }
     </style>
 </head>
@@ -588,6 +598,159 @@
     </section>
 
 
+    <!-- 8. PAYMENT SETTINGS -->
+
+    <section class="settings-card" id="paymentSettings">
+
+        <h2>8. Payment Settings</h2>
+
+        <p>
+            Choose how customers will pay when they place orders
+            on your website.
+        </p>
+
+        <div class="form-group">
+
+            <label for="paymentMethod">
+                Available Payment Methods
+            </label>
+
+            <select id="paymentMethod">
+
+                <option value="none">No payment method selected</option>
+
+                <option value="paystack">Paystack Only</option>
+
+                <option value="bank_transfer">Bank Transfer Only</option>
+
+                <option value="both">Paystack and Bank Transfer</option>
+
+            </select>
+
+            <p class="field-help">
+                You can offer online payments, bank transfers, or both.
+            </p>
+
+        </div>
+
+
+        <!-- PAYSTACK SETTINGS -->
+
+        <div class="connection-section" id="paystackSettings" hidden>
+
+            <h3>Paystack Payments</h3>
+
+            <p>
+                Allow customers to pay online using their cards
+                and other supported Paystack payment channels.
+            </p>
+
+            <div class="form-group">
+
+                <label for="paystackEmail">
+                    Paystack Account Email
+                </label>
+
+                <input
+                    type="email"
+                    id="paystackEmail"
+                    placeholder="Your Paystack account email"
+                >
+
+            </div>
+
+            <div id="paystackConnectionStatus" class="field-help">
+                Your Paystack account has not been connected yet.
+            </div>
+
+            <button
+                type="button"
+                id="connectPaystackBtn"
+            >
+                Connect My Paystack Account
+            </button>
+
+            <p class="field-help">
+                Your Paystack account must be securely connected before
+                customers can make real online payments. Never enter
+                your Paystack secret key into this website.
+            </p>
+
+        </div>
+
+
+        <!-- BANK TRANSFER SETTINGS -->
+
+        <div class="connection-section" id="bankTransferSettings" hidden>
+
+            <h3>Bank Transfer Details</h3>
+
+            <p>
+                Enter the account details customers should use
+                when making bank transfers.
+            </p>
+
+            <div class="form-group">
+
+                <label for="bankName">Bank Name</label>
+
+                <input
+                    type="text"
+                    id="bankName"
+                    placeholder="e.g. GTBank"
+                >
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="accountName">Account Name</label>
+
+                <input
+                    type="text"
+                    id="accountName"
+                    placeholder="Enter your account name"
+                >
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="accountNumber">Account Number</label>
+
+                <input
+                    type="text"
+                    id="accountNumber"
+                    inputmode="numeric"
+                    maxlength="10"
+                    placeholder="Enter your 10-digit account number"
+                >
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="transferInstructions">
+                    Transfer Instructions
+                </label>
+
+                <textarea
+                    id="transferInstructions"
+                    placeholder="Explain what customers should do after making a transfer."
+                ></textarea>
+
+            </div>
+
+            <p class="field-help">
+                Bank transfer orders will remain awaiting verification
+                until you confirm that the payment has reached your account.
+            </p>
+
+        </div>
+
+    </section>
+
+
     <!-- SAVE SETTINGS -->
 
     <section class="save-section">
@@ -601,11 +764,11 @@
     </section>
 
 
-    <!-- 8. CONNECT YOUR SERVICES -->
+    <!-- 9. CONNECT YOUR SERVICES -->
 
     <section class="settings-card" id="services">
 
-        <h2>8. Connect Your Services</h2>
+        <h2>9. Connect Your Services</h2>
 
         <p>
             Connect the services that power your café website.
@@ -776,6 +939,45 @@
         );
     }
 })();
+</script>
+
+
+<!-- PAYMENT METHOD DISPLAY -->
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const paymentMethod = document.getElementById("paymentMethod");
+
+    const paystackSettings = document.getElementById("paystackSettings");
+
+    const bankTransferSettings = document.getElementById("bankTransferSettings");
+
+    if (!paymentMethod || !paystackSettings || !bankTransferSettings) {
+        return;
+    }
+
+    function updatePaymentFields() {
+
+        const selectedMethod = paymentMethod.value;
+
+        paystackSettings.hidden = !(
+            selectedMethod === "paystack" ||
+            selectedMethod === "both"
+        );
+
+        bankTransferSettings.hidden = !(
+            selectedMethod === "bank_transfer" ||
+            selectedMethod === "both"
+        );
+
+    }
+
+    paymentMethod.addEventListener("change", updatePaymentFields);
+
+    updatePaymentFields();
+
+});
 </script>
 
 
