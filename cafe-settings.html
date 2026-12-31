@@ -17,7 +17,6 @@
         }
 
         #supabaseOAuthMessage,
-        #serviceSaveMessage,
         #saveMessage {
             margin-top: 12px;
         }
@@ -677,47 +676,6 @@
         </div>
 
 
-        <!-- EMAILJS -->
-
-        <div class="connection-section">
-
-            <h3>EmailJS Connection</h3>
-
-            <p>
-                EmailJS handles messages sent through your website's contact form.
-            </p>
-
-            <div class="form-group">
-                <label for="emailjsPublicKey">EmailJS Public Key</label>
-                <input type="text" id="emailjsPublicKey" placeholder="Enter your EmailJS Public Key">
-            </div>
-
-            <div class="form-group">
-                <label for="emailjsServiceId">EmailJS Service ID</label>
-                <input type="text" id="emailjsServiceId" placeholder="Enter your EmailJS Service ID">
-            </div>
-
-            <div class="form-group">
-                <label for="emailjsTemplateId">EmailJS Template ID</label>
-                <input type="text" id="emailjsTemplateId" placeholder="Enter your EmailJS Template ID">
-            </div>
-
-            <p class="field-help">
-                You can find these details in your EmailJS account.
-                Use your own EmailJS account for your business.
-            </p>
-
-            <a
-                href="https://dashboard.emailjs.com/"
-                target="_blank"
-                rel="noopener noreferrer"
-            >
-                Open EmailJS Dashboard
-            </a>
-
-        </div>
-
-
         <!-- RESEND -->
 
         <div class="connection-section">
@@ -764,17 +722,6 @@
                 You will need a domain you control for production email sending.
                 A free Vercel website address is not itself a verified sending domain.
             </p>
-
-        </div>
-
-
-        <div class="save-section service-save-section">
-
-            <button type="button" id="saveServiceSettingsBtn">
-                Save EmailJS Settings
-            </button>
-
-            <p id="serviceSaveMessage"></p>
 
         </div>
 
@@ -832,15 +779,9 @@
 </script>
 
 
-<!-- EMAILJS -->
-
-<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
-
-
 <!-- CAFÉ SETTINGS JAVASCRIPT -->
 
-<script src="cafe-settings.js?v=18"></script>
+<script src="cafe-settings.js?v=19"></script>
 
 </body>
 </html>
-
