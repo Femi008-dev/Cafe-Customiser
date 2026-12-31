@@ -1,45 +1,39 @@
 
 // ==========================================
-// BREW & CO. CAFÉ TEMPLATE
-// HOMEPAGE JAVASCRIPT
+// CAFE CUSTOMISER
+// CUSTOMER HOMEPAGE JAVASCRIPT
 // ==========================================
 
 
 // ==========================================
-// 1. DEFAULT SERVICE SETTINGS
+// 1. LOAD SAVED BUSINESS SETTINGS
 // ==========================================
 
-const DEFAULT_SUPABASE_URL =
-    "https://xezckwugiwprkmvllpgs.supabase.co";
-
-const DEFAULT_SUPABASE_KEY =
-    "sb_publishable_U6QYIBt8WgMMib1EsUlYiA_dr8fkhFu";
-
-const DEFAULT_EMAILJS_PUBLIC_KEY =
-    "l6ig6OD59Qq8rt1dF";
-
-const DEFAULT_EMAILJS_SERVICE_ID =
-    "service_5ifng7h";
-
-const DEFAULT_EMAILJS_TEMPLATE_ID =
-    "template_4yy39t8";
-
-
-// ==========================================
-// 2. READ SAVED SETTINGS
-// ==========================================
-
-function getCafeSettings() {
+async function getCafeSettings() {
 
     try {
 
-        return JSON.parse(
-            localStorage.getItem("cafeSettingsDraft")
-        ) || {};
+        const connection = window.CafeConnection;
+
+        if (connection && typeof connection.getSettings === "function") {
+
+            const settings = await connection.getSettings();
+
+            return settings && typeof settings === "object"
+                ? settings
+                : {};
+
+        }
+
+        // Compatibility fallback for older saved websites.
+
+        const saved = localStorage.getItem("cafeSettingsDraft");
+
+        return saved ? JSON.parse(saved) : {};
 
     } catch (error) {
 
-        console.error("Settings could not be read:", error);
+        console.error("Settings could not be loaded:", error);
 
         return {};
 
@@ -49,24 +43,34 @@ function getCafeSettings() {
 
 
 // ==========================================
-// 3. READ SAVED PRODUCTS
+// 2. LOAD SAVED PRODUCTS
 // ==========================================
 
-function getCafeProducts() {
+async function getCafeProducts() {
 
     try {
 
-        const savedProducts = JSON.parse(
-            localStorage.getItem("cafeProductsDraft")
-        );
+        const connection = window.CafeConnection;
 
-        return Array.isArray(savedProducts)
-            ? savedProducts
-            : [];
+        if (connection && typeof connection.getProducts === "function") {
+
+            const products = await connection.getProducts();
+
+            return Array.isArray(products) ? products : [];
+
+        }
+
+        // Compatibility fallback for older saved websites.
+
+        const saved = localStorage.getItem("cafeProductsDraft");
+
+        const products = saved ? JSON.parse(saved) : [];
+
+        return Array.isArray(products) ? products : [];
 
     } catch (error) {
 
-        console.error("Products could not be read:", error);
+        console.error("Products could not be loaded:", error);
 
         return [];
 
@@ -76,7 +80,7 @@ function getCafeProducts() {
 
 
 // ==========================================
-// 4. UPDATE HOMEPAGE TEXT
+// 3. UPDATE HOMEPAGE TEXT
 // ==========================================
 
 function updateText(selector, value) {
@@ -97,7 +101,7 @@ function updateText(selector, value) {
 
 
 // ==========================================
-// 5. BUSINESS NAME, LOGO AND CONTACT DETAILS
+// 4. BUSINESS INFORMATION
 // ==========================================
 
 function applyBusinessInformation(settings) {
@@ -106,26 +110,16 @@ function applyBusinessInformation(settings) {
 
     const logo = settings.businessLogo;
 
-    const heading =
-        document.getElementById("siteBusinessName");
+    const heading = document.getElementById("siteBusinessName");
 
-    const footerName =
-        document.getElementById("footerBusinessName");
+    const footerName = document.getElementById("footerBusinessName");
 
 
     if (name) {
 
-        if (heading) {
+        if (heading) heading.textContent = name;
 
-            heading.textContent = name;
-
-        }
-
-        if (footerName) {
-
-            footerName.textContent = name;
-
-        }
+        if (footerName) footerName.textContent = name;
 
         document.title = name;
 
@@ -136,13 +130,17 @@ function applyBusinessInformation(settings) {
 
     if (heading && logo) {
 
+        const existingLogo = heading.querySelector(".business-logo");
+
+        if (existingLogo) existingLogo.remove();
+
         const logoImage = document.createElement("img");
+
+        logoImage.className = "business-logo";
 
         logoImage.src = logo;
 
-        logoImage.alt = name
-            ? name + " logo"
-            : "Business logo";
+        logoImage.alt = name ? name + " logo" : "Business logo";
 
         logoImage.style.width = "45px";
 
@@ -166,16 +164,13 @@ function applyBusinessInformation(settings) {
 
     // COPYRIGHT
 
-    const copyright =
-        document.getElementById("copyrightText");
+    const copyright = document.getElementById("copyrightText");
 
     if (copyright && name) {
 
         copyright.textContent =
-            "© " +
-            new Date().getFullYear() +
-            " " +
-            name +
+            "© " + new Date().getFullYear() +
+            " " + name +
             ". All rights reserved.";
 
     }
@@ -183,23 +178,20 @@ function applyBusinessInformation(settings) {
 
     // EMAIL
 
-    const emailLink =
-        document.getElementById("businessEmailLink");
+    const emailLink = document.getElementById("businessEmailLink");
 
     if (emailLink && settings.businessEmail) {
 
         emailLink.textContent = settings.businessEmail;
 
-        emailLink.href =
-            "mailto:" + settings.businessEmail;
+        emailLink.href = "mailto:" + settings.businessEmail;
 
     }
 
 
     // PHONE
 
-    const phoneLink =
-        document.getElementById("businessPhoneLink");
+    const phoneLink = document.getElementById("businessPhoneLink");
 
     if (phoneLink && settings.businessPhone) {
 
@@ -213,17 +205,11 @@ function applyBusinessInformation(settings) {
 
     // ADDRESS
 
-    const addressCard =
-        document.getElementById("businessAddressCard");
+    const addressCard = document.getElementById("businessAddressCard");
 
-    const addressText =
-        document.getElementById("businessAddressText");
+    const addressText = document.getElementById("businessAddressText");
 
-    if (
-        addressCard &&
-        addressText &&
-        settings.businessAddress
-    ) {
+    if (addressCard && addressText && settings.businessAddress) {
 
         addressText.textContent = settings.businessAddress;
 
@@ -247,11 +233,10 @@ function applyBusinessInformation(settings) {
 
 
 // ==========================================
-// 6. HOMEPAGE CONTENT
+// 5. HOMEPAGE CONTENT
 // ==========================================
 
 function applyHomepageContent(settings) {
-
 
     // HERO SECTION
 
@@ -259,8 +244,7 @@ function applyHomepageContent(settings) {
 
     updateText(".hero-content h2", settings.heroHeading);
 
-    const heroHeading =
-        document.querySelector(".hero-content h2");
+    const heroHeading = document.querySelector(".hero-content h2");
 
     if (heroHeading && settings.heroHeading) {
 
@@ -271,8 +255,7 @@ function applyHomepageContent(settings) {
     updateText(".hero-content p", settings.heroDescription);
 
 
-    const heroImage =
-        document.querySelector(".hero-image img");
+    const heroImage = document.querySelector(".hero-image img");
 
     if (heroImage && settings.heroImage) {
 
@@ -342,13 +325,12 @@ function applyHomepageContent(settings) {
 
 
 // ==========================================
-// 7. DYNAMIC MENU
+// 6. DYNAMIC MENU
 // ==========================================
 
-function renderDynamicMenu() {
+function renderDynamicMenu(products) {
 
-    const menuContainer =
-        document.getElementById("menuCards");
+    const menuContainer = document.getElementById("menuCards");
 
     if (!menuContainer) {
 
@@ -359,21 +341,12 @@ function renderDynamicMenu() {
     }
 
 
-    // GET SAVED PRODUCTS
-
-    const products = getCafeProducts();
-
-
-    // CLEAR THE MENU FIRST
-
     menuContainer.replaceChildren();
 
 
-    // ======================================
-    // NO PRODUCTS: SHOW COMING SOON MESSAGE
-    // ======================================
+    // NO PRODUCTS
 
-    if (products.length === 0) {
+    if (!products.length) {
 
         const emptyMessage = document.createElement("div");
 
@@ -407,17 +380,12 @@ function renderDynamicMenu() {
 
         menuContainer.appendChild(emptyMessage);
 
-
-        console.log("No products have been added yet.");
-
         return;
 
     }
 
 
-    // ======================================
-    // PRODUCTS EXIST: DISPLAY ALL OF THEM
-    // ======================================
+    // DISPLAY PRODUCTS
 
     products.forEach(product => {
 
@@ -425,15 +393,10 @@ function renderDynamicMenu() {
 
         card.className = "menu-card";
 
-
-        // PRODUCT LINK
-
         card.href =
             "drink-details.html?product=" +
             encodeURIComponent(product.id ?? "");
 
-
-        // PRODUCT IMAGE
 
         const image = document.createElement("img");
 
@@ -450,8 +413,6 @@ function renderDynamicMenu() {
         };
 
 
-        // PRODUCT INFORMATION
-
         const info = document.createElement("div");
 
         info.className = "menu-info";
@@ -459,16 +420,13 @@ function renderDynamicMenu() {
 
         const name = document.createElement("h3");
 
-        name.textContent =
-            product.name || "Unnamed product";
+        name.textContent = product.name || "Unnamed product";
 
 
         const details = document.createElement("span");
 
         details.textContent = "View details →";
 
-
-        // BUILD PRODUCT CARD
 
         info.appendChild(name);
 
@@ -478,31 +436,23 @@ function renderDynamicMenu() {
 
         card.appendChild(info);
 
-
-        // ADD TO HOMEPAGE
-
         menuContainer.appendChild(card);
 
     });
 
 
-    console.log(
-        "Café menu successfully loaded:",
-        products.length,
-        "products"
-    );
+    console.log("Loaded products:", products.length);
 
 }
 
 
 // ==========================================
-// 8. SUPABASE CUSTOMER GREETING
+// 7. CUSTOMER GREETING
 // ==========================================
 
 async function loadCustomerGreeting(settings) {
 
-    const welcomeName =
-        document.getElementById("welcomeName");
+    const welcomeName = document.getElementById("welcomeName");
 
     const welcomeHeading =
         document.querySelector(".welcome-section h2");
@@ -511,18 +461,17 @@ async function loadCustomerGreeting(settings) {
     if (!welcomeName || !welcomeHeading) return;
 
 
-    const supabaseURL =
-        settings.supabaseUrl || DEFAULT_SUPABASE_URL;
+    // NO HARDCODED SUPABASE CREDENTIALS.
 
-    const supabaseKey =
-        settings.supabasePublishableKey || DEFAULT_SUPABASE_KEY;
+    const supabaseURL = settings.supabaseUrl;
+
+    const supabaseKey = settings.supabasePublishableKey;
 
 
-    if (
-        !window.supabase ||
-        !supabaseURL ||
-        !supabaseKey
-    ) {
+    if (!supabaseURL || !supabaseKey || !window.supabase) {
+
+        welcomeHeading.textContent =
+            "Welcome to " + (settings.businessName || "our business") + ".";
 
         return;
 
@@ -537,13 +486,15 @@ async function loadCustomerGreeting(settings) {
         );
 
 
-        const { data: { user }, error } =
-            await client.auth.getUser();
+        const {
+            data: { user },
+            error
+        } = await client.auth.getUser();
 
 
         if (error) {
 
-            console.error("Could not get user:", error);
+            console.error("Could not get customer:", error);
 
         }
 
@@ -557,11 +508,10 @@ async function loadCustomerGreeting(settings) {
 
             welcomeHeading.textContent =
                 "Welcome to " +
-                (settings.businessName || "Brew & Co.") +
+                (settings.businessName || "our business") +
                 ".";
 
         }
-
 
     } catch (error) {
 
@@ -573,89 +523,25 @@ async function loadCustomerGreeting(settings) {
 
 
 // ==========================================
-// 9. EMAILJS CONTACT FORM
+// 8. CONTACT FORM
+// EMAILJS REMOVED COMPLETELY
 // ==========================================
 
-function setupContactForm(settings) {
+function setupContactForm() {
 
-    const form =
-        document.querySelector(".contact-form");
+    const form = document.querySelector(".contact-form");
 
-    const successPopup =
-        document.getElementById("successPopup");
-
-    const closePopup =
-        document.getElementById("closePopup");
-
-
-    if (!form || !successPopup || !closePopup) {
-
-        return;
-
-    }
-
-
-    const publicKey =
-        settings.emailjsPublicKey ||
-        DEFAULT_EMAILJS_PUBLIC_KEY;
-
-    const serviceID =
-        settings.emailjsServiceId ||
-        DEFAULT_EMAILJS_SERVICE_ID;
-
-    const templateID =
-        settings.emailjsTemplateId ||
-        DEFAULT_EMAILJS_TEMPLATE_ID;
-
-
-    if (!window.emailjs) {
-
-        console.error("EmailJS has not loaded.");
-
-        return;
-
-    }
-
-
-    emailjs.init({
-
-        publicKey: publicKey
-
-    });
+    if (!form) return;
 
 
     form.addEventListener("submit", function(event) {
 
         event.preventDefault();
 
-
-        emailjs.sendForm(
-            serviceID,
-            templateID,
-            form
-
-        ).then(() => {
-
-            successPopup.style.display = "flex";
-
-            form.reset();
-
-        }).catch(error => {
-
-            console.error("EmailJS error:", error);
-
-            alert(
-                "Message could not be sent. Please try again."
-            );
-
-        });
-
-    });
-
-
-    closePopup.addEventListener("click", () => {
-
-        successPopup.style.display = "none";
+        alert(
+            "Our online messaging service is not available yet. " +
+            "Please contact the business using the email or phone number provided."
+        );
 
     });
 
@@ -663,51 +549,84 @@ function setupContactForm(settings) {
 
 
 // ==========================================
-// 10. START HOMEPAGE
+// 9. START HOMEPAGE
 // ==========================================
 
-function startHomepage() {
+async function startHomepage() {
 
-    console.log("Brew homepage is running.");
-
-
-    // LOAD SETTINGS
-
-    const settings = getCafeSettings();
+    console.log("Café homepage is starting.");
 
 
-    console.log("Loaded café settings:", settings);
+    try {
+
+        // INITIALISE THE SHARED CONNECTION
+
+        const connection = window.CafeConnection;
+
+        if (
+            connection &&
+            typeof connection.initialize === "function"
+        ) {
+
+            await connection.initialize();
+
+        }
 
 
-    // APPLY BUSINESS INFORMATION
+        // LOAD SAVED DATA
 
-    applyBusinessInformation(settings);
+        const [settings, products] = await Promise.all([
 
+            getCafeSettings(),
 
-    // APPLY HOMEPAGE CONTENT
+            getCafeProducts()
 
-    applyHomepageContent(settings);
-
-
-    // LOAD PRODUCTS OR EMPTY MENU MESSAGE
-
-    renderDynamicMenu();
+        ]);
 
 
-    // LOAD CUSTOMER GREETING
+        console.log("Business settings loaded:", settings);
 
-    loadCustomerGreeting(settings);
+        console.log("Products loaded:", products.length);
 
 
-    // SET UP CONTACT FORM
+        // APPLY BUSINESS INFORMATION
 
-    setupContactForm(settings);
+        applyBusinessInformation(settings);
+
+
+        // APPLY HOMEPAGE CONTENT
+
+        applyHomepageContent(settings);
+
+
+        // DISPLAY PRODUCTS
+
+        renderDynamicMenu(products);
+
+
+        // CUSTOMER GREETING
+
+        await loadCustomerGreeting(settings);
+
+
+        // CONTACT FORM
+
+        setupContactForm();
+
+
+        console.log("Café homepage loaded successfully.");
+
+    } catch (error) {
+
+        console.error("Homepage loading failed:", error);
+
+    }
 
 }
 
 
 // ==========================================
-// 11. WAIT FOR PAGE TO LOAD
+// 10. WAIT FOR PAGE TO LOAD
 // ==========================================
 
 if (document.readyState === "loading") {
