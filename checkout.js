@@ -1,1011 +1,475 @@
 
-document.addEventListener("DOMContentLoaded", async () => {
+// ==========================================
+// CAFÉ CUSTOMISER — CUSTOMER CHECKOUT
+// Connects checkout to the customer gateway
+// and then redirects to payment.html.
+// ==========================================
 
+document.addEventListener("DOMContentLoaded", async () => {
     "use strict";
 
-    // ==========================================
-    // 1. INITIAL SETUP
-    // ==========================================
+    const CUSTOMER_GATEWAY =
+        "https://cpytvevvafcybkppzqde.supabase.co/functions/v1/cafe-customer-gateway";
 
     const connection = window.CafeConnection;
 
     const customerConfig = window.CAFE_CUSTOMER_CONFIG || {};
     const deploymentConfig = window.CAFE_DEPLOYMENT_CONFIG || {};
 
-    const CUSTOMER_GATEWAY =
-        customerConfig.gatewayUrl ||
-        "https://cpytvevvafcybkppzqde.supabase.co/functions/v1/cafe-customer-gateway";
-
-    const methodButtons = document.querySelectorAll(
-        ".method-options button"
-    );
-
-    const customerDetails =
-        document.getElementById("customerDetails");
-
-    const dineInSection =
-        document.getElementById("dineInSection");
-
-    const takeawaySection =
-        document.getElementById("takeawaySection");
-
-    const deliverySection =
-        document.getElementById("deliverySection");
-
-    const checkoutItems =
-        document.getElementById("checkoutItems");
-
-    const subtotalElement =
-        document.getElementById("checkoutSubtotal");
-
-    const deliveryElement =
-        document.getElementById("checkoutDelivery");
-
-    const totalElement =
-        document.getElementById("checkoutTotal");
-
-    const placeOrderButton =
-        document.getElementById("placeOrderBtn");
-
-    const businessNameElement =
-        document.getElementById("siteBusinessName");
-
-    // ==========================================
-    // 2. SAFE STORAGE HELPERS
-    // ==========================================
-
-    function readStorage(key, fallback = null) {
-
-        try {
-
-            const value = localStorage.getItem(key);
-
-            return value ? JSON.parse(value) : fallback;
-
-        } catch (error) {
-
-            console.warn(`Could not read ${key}:`, error);
-
-            return fallback;
-
-        }
-
-    }
-
-    function writeStorage(key, value) {
-
-        try {
-
-            localStorage.setItem(
-                key,
-                JSON.stringify(value)
-            );
-
-            return true;
-
-        } catch (error) {
-
-            console.error(`Could not save ${key}:`, error);
-
-            return false;
-
-        }
-
-    }
-
-    // ==========================================
-    // 3. LOAD CART AND SETTINGS
-    // ==========================================
+    const checkoutItems = document.getElementById("checkoutItems");
+    const checkoutSubtotal = document.getElementById("checkoutSubtotal");
+    const checkoutTotal = document.getElementById("checkoutTotal");
+    const checkoutDelivery = document.getElementById("checkoutDelivery");
+    const customerDetails = document.getElementById("customerDetails");
+    const methodButtons = document.querySelectorAll(".method-options button");
+    const placeOrderBtn = document.getElementById("placeOrderBtn");
 
     let cart = [];
-
     let settings = {};
-
-    try {
-
-        if (
-            connection &&
-            typeof connection.getLocalCart === "function"
-        ) {
-
-            const connectionCart =
-                await connection.getLocalCart();
-
-            if (
-                Array.isArray(connectionCart) &&
-                connectionCart.length
-            ) {
-
-                cart = connectionCart;
-
-            }
-
-        }
-
-    } catch (error) {
-
-        console.warn("Connection cart could not load:", error);
-
-    }
-
-    // Browser cart fallback.
-
-    if (!cart.length) {
-
-        const browserCart =
-            readStorage("brewCart", []);
-
-        if (Array.isArray(browserCart)) {
-
-            cart = browserCart;
-
-        }
-
-    }
-
-    // Load saved settings.
-
-    try {
-
-        if (
-            connection &&
-            typeof connection.getLocalSettings === "function"
-        ) {
-
-            settings =
-                await connection.getLocalSettings() || {};
-
-        }
-
-    } catch (error) {
-
-        console.warn("Connection settings could not load:", error);
-
-    }
-
-    // Local preview fallback.
-
-    if (
-        !settings ||
-        !Object.keys(settings).length
-    ) {
-
-        settings =
-            readStorage("cafeSettingsDraft", {});
-
-    }
-
-    settings =
-        settings && typeof settings === "object"
-            ? settings
-            : {};
-
-    cart = Array.isArray(cart) ? cart : [];
+    let selectedMethod = "Dine In";
+    let selectedTable = "";
 
     // ==========================================
-    // 4. BUSINESS INFORMATION
+    // 1. LOAD CART AND SETTINGS
     // ==========================================
+
+    try {
+        cart = JSON.parse(localStorage.getItem("brewCart") || "[]");
+    } catch {
+        cart = [];
+    }
+
+    try {
+        if (connection &&
+            typeof connection.getSettings === "function") {
+            settings = await connection.getSettings() || {};
+        } else if (connection &&
+            typeof connection.getLocalSettings === "function") {
+            settings = await connection.getLocalSettings() || {};
+        }
+    } catch (error) {
+        console.error("Settings loading error:", error);
+    }
+
+    if (!Object.keys(settings).length) {
+        try {
+            settings = JSON.parse(
+                localStorage.getItem("cafeSettingsDraft") || "{}"
+            );
+        } catch {
+            settings = {};
+        }
+    }
 
     const businessId =
         settings.businessId ||
         customerConfig.businessId ||
-        deploymentConfig.businessId ||
-        "";
+        deploymentConfig.businessId;
 
-    const businessName =
-        settings.businessName ||
-        deploymentConfig.businessName ||
-        "";
+    // ==========================================
+    // 2. PRICE FORMAT
+    // ==========================================
 
-    if (businessNameElement && businessName) {
-
-        businessNameElement.textContent = businessName;
-
-    }
-
-    if (!cart.length) {
-
-        alert("Your cart is empty.");
-
-        window.location.href = "menu.html";
-
-        return;
-
+    function formatPrice(price) {
+        return "₦" + Number(price || 0).toLocaleString("en-NG");
     }
 
     // ==========================================
-    // 5. CHECKOUT STATE
+    // 3. DISPLAY CART
     // ==========================================
 
-    let selectedMethod = "";
-
-    let selectedTable = "";
-
-    const money = value => {
-
-        return "₦" + Number(value || 0).toLocaleString("en-NG");
-
-    };
-
-    function getProductName(item) {
-
-        return item.name || item.drink || "Product";
-
-    }
-
-    function getSubtotal() {
-
-        return cart.reduce((sum, item) => {
-
-            const quantity =
-                Number(item.quantity) || 1;
-
-            const price =
-                Number(item.price) || 0;
-
-            return sum + price * quantity;
-
-        }, 0);
-
-    }
-
-    function getDeliveryFee() {
-
-        if (selectedMethod !== "Delivery") {
-
-            return 0;
-
-        }
-
-        return Math.max(
-            0,
-            Number(settings.deliveryFee) || 0
-        );
-
-    }
-
-    // ==========================================
-    // 6. SAFE HTML TEXT
-    // ==========================================
-
-    function escapeHTML(value) {
-
-        return String(value ?? "").replace(
-            /[&<>"']/g,
-
-            character => ({
-
-                "&": "&amp;",
-                "<": "&lt;",
-                ">": "&gt;",
-                '"': "&quot;",
-                "'": "&#039;"
-
-            })[character]
-
-        );
-
-    }
-
-    // ==========================================
-    // 7. DISPLAY CART ITEMS
-    // ==========================================
-
-    function renderCart() {
-
-        if (!checkoutItems) return;
-
+    function displayCheckoutItems() {
         checkoutItems.innerHTML = "";
 
+        let subtotal = 0;
+
+        if (!cart.length) {
+            checkoutItems.textContent = "Your cart is empty.";
+        }
+
         cart.forEach(item => {
+            const quantity = Number(item.quantity || 1);
+            const itemTotal = Number(item.price || 0) * quantity;
 
-            const itemElement =
-                document.createElement("div");
+            subtotal += itemTotal;
 
-            itemElement.className = "checkout-item";
+            const itemDiv = document.createElement("div");
+            itemDiv.className = "checkout-item";
 
-            const name = getProductName(item);
+            const image = document.createElement("img");
+            image.src = item.image || "";
+            image.alt = item.name || item.drink || "Product";
 
-            const quantity =
-                Number(item.quantity) || 1;
+            const info = document.createElement("div");
+            info.className = "checkout-item-info";
 
-            const options =
-                Array.isArray(item.options)
-                    ? item.options
-                    : [];
+            const name = document.createElement("h4");
+            name.textContent =
+                (item.name || item.drink || "Product") +
+                " × " + quantity;
 
-            const customisations =
-                Array.isArray(item.customisations)
-                    ? item.customisations
-                    : [];
+            const options = document.createElement("p");
+            const optionList = Array.isArray(item.options)
+                ? item.options
+                : [];
 
-            const optionText = [
+            options.textContent = optionList.filter(Boolean).join(" · ");
 
-                ...options.map(option => {
+            const price = document.createElement("span");
+            price.className = "checkout-item-price";
+            price.textContent = formatPrice(itemTotal);
 
-                    if (typeof option === "string") {
-                        return option;
-                    }
+            info.appendChild(name);
+            info.appendChild(options);
 
-                    return option.name || "";
+            itemDiv.appendChild(image);
+            itemDiv.appendChild(info);
+            itemDiv.appendChild(price);
 
-                }),
-
-                ...customisations.map(option => {
-
-                    return `${option.group || ""}: ${option.name || ""}`;
-
-                })
-
-            ].filter(Boolean).join(", ");
-
-            itemElement.innerHTML = `
-
-                <div class="checkout-item-info">
-
-                    <h4>${escapeHTML(name)}</h4>
-
-                    <p>Quantity: ${quantity}</p>
-
-                    ${
-                        optionText
-                            ? `<small>${escapeHTML(optionText)}</small>`
-                            : ""
-                    }
-
-                </div>
-
-                <strong>
-                    ${money(Number(item.price) * quantity)}
-                </strong>
-
-            `;
-
-            checkoutItems.appendChild(itemElement);
-
+            checkoutItems.appendChild(itemDiv);
         });
 
+        checkoutSubtotal.textContent = formatPrice(subtotal);
+        checkoutTotal.textContent = formatPrice(subtotal);
+        checkoutDelivery.textContent = "Calculated at checkout";
     }
 
     // ==========================================
-    // 8. UPDATE TOTALS
+    // 4. CUSTOMER DETAILS
     // ==========================================
 
-    function updateTotals() {
+    function displayCustomerDetails() {
+        customerDetails.innerHTML = "";
 
-        const subtotal = getSubtotal();
+        if (selectedMethod === "Dine In") {
+            customerDetails.innerHTML = `
+                <h3>Your Details</h3>
 
-        const deliveryFee = getDeliveryFee();
+                <div class="notes-section">
+                    <label>Full Name</label>
+                    <input
+                        type="text"
+                        id="customerName"
+                        placeholder="Enter your full name"
+                    >
 
-        const total = subtotal + deliveryFee;
+                    <label>Phone Number</label>
+                    <input
+                        type="tel"
+                        id="customerPhone"
+                        placeholder="Enter your phone number"
+                    >
+                </div>
 
-        if (subtotalElement) {
+                <h3>Select your table</h3>
 
-            subtotalElement.textContent =
-                money(subtotal);
+                <div class="table-options">
+                    ${[1, 2, 3, 4, 5, 6].map(number =>
+                        `<button type="button">Table ${number}</button>`
+                    ).join("")}
+                </div>
 
+                <div class="notes-section">
+                    <h3>Additional notes</h3>
+                    <textarea
+                        id="orderNotes"
+                        placeholder="Any special request?"
+                    ></textarea>
+                </div>
+            `;
+
+            const tableButtons =
+                customerDetails.querySelectorAll(".table-options button");
+
+            tableButtons.forEach(button => {
+                button.addEventListener("click", () => {
+                    tableButtons.forEach(btn =>
+                        btn.classList.remove("active")
+                    );
+
+                    button.classList.add("active");
+                    selectedTable = button.textContent.trim();
+                });
+            });
         }
 
-        if (deliveryElement) {
+        else if (selectedMethod === "Takeaway") {
+            customerDetails.innerHTML = `
+                <h3>Your Details</h3>
 
-            deliveryElement.textContent =
-                money(deliveryFee);
+                <div class="notes-section">
+                    <label>Full Name</label>
+                    <input type="text" id="customerName"
+                        placeholder="Enter your full name">
 
+                    <label>Phone Number</label>
+                    <input type="tel" id="customerPhone"
+                        placeholder="Enter your phone number">
+
+                    <label>Pickup Time</label>
+                    <input type="time" id="pickupTime">
+                </div>
+            `;
         }
 
-        if (totalElement) {
+        else if (selectedMethod === "Delivery") {
+            customerDetails.innerHTML = `
+                <h3>Delivery Details</h3>
 
-            totalElement.textContent =
-                money(total);
+                <div class="notes-section">
+                    <label>Full Name</label>
+                    <input type="text" id="customerName"
+                        placeholder="Enter your full name">
 
+                    <label>Phone Number</label>
+                    <input type="tel" id="customerPhone"
+                        placeholder="Enter your phone number">
+
+                    <label>Delivery Address</label>
+                    <textarea id="deliveryAddress"
+                        placeholder="House number, street, area..."></textarea>
+
+                    <label>Additional Directions</label>
+                    <textarea id="deliveryDirections"
+                        placeholder="Landmarks or directions (optional)"></textarea>
+                </div>
+            `;
         }
-
     }
 
     // ==========================================
-    // 9. SHOW CORRECT CUSTOMER SECTION
-    // ==========================================
-
-    function updateCustomerDetails() {
-
-        if (!customerDetails) return;
-
-        customerDetails.hidden = !selectedMethod;
-
-        if (dineInSection) {
-            dineInSection.hidden = true;
-        }
-
-        if (takeawaySection) {
-            takeawaySection.hidden = true;
-        }
-
-        if (deliverySection) {
-            deliverySection.hidden = true;
-        }
-
-        if (selectedMethod === "Dine In" && dineInSection) {
-
-            dineInSection.hidden = false;
-
-        }
-
-        if (selectedMethod === "Takeaway" && takeawaySection) {
-
-            takeawaySection.hidden = false;
-
-        }
-
-        if (selectedMethod === "Delivery" && deliverySection) {
-
-            deliverySection.hidden = false;
-
-        }
-
-    }
-
-    // ==========================================
-    // 10. ORDER METHOD BUTTONS
+    // 5. SWITCH ORDER METHODS
     // ==========================================
 
     methodButtons.forEach(button => {
-
         button.addEventListener("click", () => {
-
-            methodButtons.forEach(item => {
-
-                item.classList.remove("active");
-
-            });
+            methodButtons.forEach(btn =>
+                btn.classList.remove("active")
+            );
 
             button.classList.add("active");
 
-            selectedMethod =
-                button.dataset.method ||
-                button.textContent.trim();
-
+            selectedMethod = button.textContent.trim();
             selectedTable = "";
 
-            document.querySelectorAll(
-                ".table-options button"
-            ).forEach(tableButton => {
-
-                tableButton.classList.remove("active");
-
-            });
-
-            updateCustomerDetails();
-
-            updateTotals();
-
+            displayCustomerDetails();
         });
-
     });
 
-    // ==========================================
-    // 11. TABLE SELECTION
-    // ==========================================
+    if (methodButtons.length) {
+        methodButtons[0].classList.add("active");
+    }
 
-    const tableButtons = document.querySelectorAll(
-        ".table-options button"
-    );
-
-    tableButtons.forEach(button => {
-
-        button.addEventListener("click", () => {
-
-            tableButtons.forEach(item => {
-
-                item.classList.remove("active");
-
-            });
-
-            button.classList.add("active");
-
-            selectedTable =
-                button.dataset.table ||
-                button.textContent.trim();
-
-        });
-
-    });
+    displayCheckoutItems();
+    displayCustomerDetails();
 
     // ==========================================
-    // 12. FIELD HELPERS
+    // 6. PREPARE ORDER ITEMS
     // ==========================================
 
-    function getFieldValue(id) {
+    function prepareOrderItems() {
+        return cart.map(item => ({
+            productId: item.productId || item.id,
+            id: item.productId || item.id,
 
-        const field = document.getElementById(id);
+            name: item.name || item.drink || "Product",
+            drink: item.name || item.drink || "Product",
 
-        return field
-            ? field.value.trim()
-            : "";
+            image: item.image || "",
+            pricingType: item.pricingType || "fixed",
 
+            selectedSize: item.selectedSize || item.size || null,
+
+            options: Array.isArray(item.options)
+                ? item.options
+                : [],
+
+            customisations: Array.isArray(item.customisations)
+                ? item.customisations
+                : [],
+
+            quantity: Number(item.quantity || 1),
+            price: Number(item.price || 0)
+        }));
     }
 
     // ==========================================
-    // 13. VALIDATE CHECKOUT
+    // 7. PLACE ORDER
     // ==========================================
 
-    function validateCheckout() {
-
+    placeOrderBtn.addEventListener("click", async () => {
         if (!cart.length) {
-
-            alert("Your cart is empty.");
-
-            return false;
-
+            alert("Your cart is empty!");
+            return;
         }
-
-        if (!selectedMethod) {
-
-            alert("Please select your order method.");
-
-            return false;
-
-        }
-
-        if (
-            selectedMethod === "Dine In" &&
-            !selectedTable
-        ) {
-
-            alert("Please select your table.");
-
-            return false;
-
-        }
-
-        if (selectedMethod === "Takeaway") {
-
-            if (
-                !getFieldValue("takeawayName") ||
-                !getFieldValue("takeawayPhone")
-            ) {
-
-                alert("Please enter your name and phone number.");
-
-                return false;
-
-            }
-
-            if (!getFieldValue("pickupTime")) {
-
-                alert("Please select your pickup time.");
-
-                return false;
-
-            }
-
-        }
-
-        if (selectedMethod === "Delivery") {
-
-            if (
-                !getFieldValue("deliveryName") ||
-                !getFieldValue("deliveryPhone")
-            ) {
-
-                alert("Please enter your name and phone number.");
-
-                return false;
-
-            }
-
-            if (!getFieldValue("customerAddress")) {
-
-                alert("Please enter your delivery address.");
-
-                return false;
-
-            }
-
-        }
-
-        return true;
-
-    }
-
-    // ==========================================
-    // 14. CREATE ORDER
-    // ==========================================
-
-    function buildOrder() {
-
-        const items = cart.map(item => {
-
-            const quantity =
-                Number(item.quantity) || 1;
-
-            const price =
-                Number(item.price) || 0;
-
-            return {
-
-                productId:
-                    item.productId ||
-                    item.id ||
-                    null,
-
-                name: getProductName(item),
-
-                drink: getProductName(item),
-
-                image: item.image || "",
-
-                pricingType: item.pricingType || "fixed",
-
-                selectedSize: item.selectedSize || null,
-
-                options: Array.isArray(item.options)
-                    ? [...item.options]
-                    : [],
-
-                customisations:
-                    Array.isArray(item.customisations)
-
-                        ? item.customisations.map(option => ({
-
-                            group: option.group || "",
-
-                            name: option.name || "",
-
-                            price: Number(option.price) || 0
-
-                        }))
-
-                        : [],
-
-                quantity,
-
-                price,
-
-                total: price * quantity
-
-            };
-
-        });
-
-        const subtotal = getSubtotal();
-
-        const deliveryFee = getDeliveryFee();
 
         let customerName = "";
-
         let customerPhone = "";
+        let customerAddress = "";
+        let pickupTime = "";
+        let additionalNotes = "";
+
+        // Validate all order methods.
+
+        if (selectedMethod === "Dine In" ||
+            selectedMethod === "Takeaway" ||
+            selectedMethod === "Delivery") {
+
+            customerName =
+                document.getElementById("customerName").value.trim();
+
+            customerPhone =
+                document.getElementById("customerPhone").value.trim();
+
+            if (!customerName || !customerPhone) {
+                alert("Please enter your full name and phone number.");
+                return;
+            }
+        }
+
+        if (selectedMethod === "Dine In") {
+            if (!selectedTable) {
+                alert("Please select a table number!");
+                return;
+            }
+
+            additionalNotes =
+                document.getElementById("orderNotes").value.trim();
+        }
 
         if (selectedMethod === "Takeaway") {
+            pickupTime =
+                document.getElementById("pickupTime").value;
 
-            customerName = getFieldValue("takeawayName");
-
-            customerPhone = getFieldValue("takeawayPhone");
-
+            if (!pickupTime) {
+                alert("Please select your pickup time!");
+                return;
+            }
         }
 
         if (selectedMethod === "Delivery") {
+            customerAddress =
+                document.getElementById("deliveryAddress").value.trim();
 
-            customerName = getFieldValue("deliveryName");
+            if (!customerAddress) {
+                alert("Please enter your delivery address!");
+                return;
+            }
 
-            customerPhone = getFieldValue("deliveryPhone");
-
+            additionalNotes =
+                document.getElementById("deliveryDirections").value.trim();
         }
 
-        return {
+        if (!businessId) {
+            alert(
+                "The café Business ID could not be loaded. Please check the café website configuration."
+            );
+            return;
+        }
 
-            orderNumber: "ORD" + Date.now(),
+        const order = {
+            orderNumber: "BC" + Date.now(),
 
-            businessId: businessId || null,
-
+            businessId,
             method: selectedMethod,
 
             customerName,
-
             customerPhone,
+            customerAddress,
+            pickupTime,
+            table: selectedTable,
+            notes: additionalNotes,
 
-            customerAddress:
-                selectedMethod === "Delivery"
-                    ? getFieldValue("customerAddress")
-                    : "",
+            items: prepareOrderItems(),
 
-            deliveryDirections:
-                selectedMethod === "Delivery"
-                    ? getFieldValue("deliveryDirections")
-                    : "",
-
-            pickupTime:
-                selectedMethod === "Takeaway"
-                    ? getFieldValue("pickupTime")
-                    : "",
-
-            table:
-                selectedMethod === "Dine In"
-                    ? selectedTable
-                    : "",
-
-            notes: getFieldValue("orderNotes"),
-
-            items,
-
-            subtotal,
-
-            deliveryFee,
-
-            deliveryFeeSet: deliveryFee > 0,
-
-            total: subtotal + deliveryFee,
-
-            orderDate: new Date().toISOString(),
-
-            status: "Pending"
-
+            status: "Pending Payment"
         };
 
-    }
-
-    // ==========================================
-    // 15. CLEAR CUSTOMER CART
-    // ==========================================
-
-    async function clearCustomerCart() {
-
-        localStorage.removeItem("brewCart");
-
-        if (
-            connection &&
-            typeof connection.clearLocalCart === "function"
-        ) {
-
-            await connection.clearLocalCart();
-
-        } else if (
-            connection &&
-            typeof connection.saveLocalCart === "function"
-        ) {
-
-            await connection.saveLocalCart([]);
-
-        }
-
-    }
-
-    // ==========================================
-    // 16. SAVE LOCAL ORDER
-    // ==========================================
-
-    async function saveLocalOrder(order) {
-
-        const savedOrders =
-            readStorage("cafeOrders", []);
-
-        const orders =
-            Array.isArray(savedOrders)
-                ? savedOrders
-                : [];
-
-        orders.push(order);
-
-        if (!writeStorage("cafeOrders", orders)) {
-
-            throw new Error(
-                "Your order could not be saved. Please try again."
-            );
-
-        }
-
-        if (!writeStorage("cafeCurrentOrder", order)) {
-
-            throw new Error(
-                "Your order details could not be saved. Please try again."
-            );
-
-        }
-
-        await clearCustomerCart();
-
-        window.location.href = "order-confirmation.html";
-
-    }
-
-    // ==========================================
-    // 17. SUBMIT PUBLIC ORDER
-    // ==========================================
-
-    async function submitPublicOrder(order) {
-
-        if (!businessId) {
-
-            throw new Error(
-                "This café's Business ID is missing. Please contact the café."
-            );
-
-        }
-
-        const response = await fetch(CUSTOMER_GATEWAY, {
-
-            method: "POST",
-
-            headers: {
-
-                "Content-Type": "application/json"
-
-            },
-
-            body: JSON.stringify({
-
-                action: "create_order",
-
-                payload: {
-
-                    businessId,
-
-                    order
-
-                }
-
-            })
-
-        });
-
-        let result;
+        // ======================================
+        // 8. SEND ORDER TO CUSTOMER GATEWAY
+        // ======================================
 
         try {
+            placeOrderBtn.disabled = true;
+            placeOrderBtn.textContent = "Submitting Order...";
 
-            result = await response.json();
+            const response = await fetch(CUSTOMER_GATEWAY, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    action: "create_order",
+                    payload: {
+                        businessId,
+                        order
+                    }
+                })
+            });
 
-        } catch {
+            const result = await response.json();
 
-            throw new Error(
-                "The server returned an invalid response. Please try again."
-            );
-
-        }
-
-        if (!response.ok || !result.success) {
-
-            throw new Error(
-                result.error ||
-                "Your order could not be submitted."
-            );
-
-        }
-
-        if (
-            !result.order?.id ||
-            !result.orderAccessToken
-        ) {
-
-            throw new Error(
-                "The gateway did not return the required order security details."
-            );
-
-        }
-
-        // Keep the access token for payment actions.
-
-        localStorage.setItem(
-            `cafeOrderAccess_${result.order.id}`,
-            result.orderAccessToken
-        );
-
-        const savedOrder = {
-
-            ...order,
-
-            id: result.order.id,
-
-            orderNumber:
-                result.order.orderNumber || order.orderNumber,
-
-            status:
-                result.order.status || order.status,
-
-            subtotal:
-                result.order.subtotal ?? order.subtotal,
-
-            deliveryFee:
-                result.order.deliveryFee ?? order.deliveryFee,
-
-            total:
-                result.order.total ?? order.total,
-
-            items:
-                result.order.items || order.items
-
-        };
-
-        if (!writeStorage("cafeCurrentOrder", savedOrder)) {
-
-            throw new Error(
-                "Your order was submitted, but its confirmation details could not be saved. Please contact the café before submitting again."
-            );
-
-        }
-
-        await clearCustomerCart();
-
-        window.location.href = "order-confirmation.html";
-
-    }
-
-    // ==========================================
-    // 18. PLACE ORDER
-    // ==========================================
-
-    async function placeOrder() {
-
-        if (!validateCheckout()) return;
-
-        const originalText =
-            placeOrderButton.textContent;
-
-        try {
-
-            placeOrderButton.disabled = true;
-
-            placeOrderButton.textContent =
-                "Submitting order...";
-
-            const order = buildOrder();
-
-            const mode =
-                connection &&
-                typeof connection.getMode === "function"
-
-                    ? connection.getMode()
-
-                    : "local";
-
-            if (mode === "local") {
-
-                await saveLocalOrder(order);
-
-                return;
-
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.error || "Your order could not be submitted."
+                );
             }
 
-            await submitPublicOrder(order);
+            if (!result.id || !result.orderAccessToken) {
+                throw new Error(
+                    "The order was created, but its security information was not returned."
+                );
+            }
 
-        } catch (error) {
+            // ==================================
+            // 9. SAVE ORDER FOR PAYMENT PAGE
+            // ==================================
 
-            console.error("Checkout error:", error);
+            const savedOrder = {
+                ...order,
 
-            alert(
-                error.message ||
-                "Something went wrong while placing your order."
+                id: result.id,
+                orderNumber: result.orderNumber || order.orderNumber,
+
+                items: result.items || order.items,
+
+                subtotal: result.subtotal,
+                deliveryFee: result.deliveryFee,
+                total: result.total,
+
+                status: result.status || "Pending Payment",
+
+                businessId
+            };
+
+            localStorage.setItem(
+                "cafeCurrentOrder",
+                JSON.stringify(savedOrder)
             );
 
-        } finally {
+            localStorage.setItem(
+                `cafeOrderAccess_${result.id}`,
+                result.orderAccessToken
+            );
 
-            placeOrderButton.disabled = false;
+            // Keep the old key compatible with existing pages.
+            localStorage.setItem(
+                "brewCurrentOrder",
+                JSON.stringify(savedOrder)
+            );
 
-            placeOrderButton.textContent = originalText;
+            // Clear cart only after successful order creation.
+            localStorage.removeItem("brewCart");
 
+            window.location.href = "payment.html";
+
+        } catch (error) {
+            console.error("Checkout error:", error);
+
+            alert(error.message || "Something went wrong. Please try again.");
+
+            placeOrderBtn.disabled = false;
+            placeOrderBtn.textContent = "Place Order";
         }
-
-    }
-
-    // ==========================================
-    // 19. PLACE ORDER BUTTON
-    // ==========================================
-
-    if (placeOrderButton) {
-
-        placeOrderButton.addEventListener(
-            "click",
-            placeOrder
-        );
-
-    }
-
-    // ==========================================
-    // 20. INITIAL DISPLAY
-    // ==========================================
-
-    updateCustomerDetails();
-
-    renderCart();
-
-    updateTotals();
-
+    });
 });
