@@ -157,21 +157,17 @@
             };
         });
 
-        // IndexedDB already contains the data.
         if (indexedData !== undefined) {
             return indexedData;
         }
 
-        // Recover data from the old localStorage system.
         const oldData = readStorage(key, fallback);
-
         const oldDataExists = hasStorage(key);
 
         if (!oldDataExists) {
             return fallback;
         }
 
-        // Migrate the old data into IndexedDB.
         try {
 
             await new Promise((resolve, reject) => {
@@ -201,7 +197,6 @@
                 };
             });
 
-            // Delete old copy only after successful migration.
             try {
                 localStorage.removeItem(key);
             } catch (error) {
@@ -217,8 +212,6 @@
                 "Could not migrate old browser data:",
                 error
             );
-
-            // Preserve the old data if migration fails.
         }
 
         return oldData;
@@ -245,8 +238,6 @@
 
             transaction.oncomplete = () => {
 
-                // IndexedDB is now the primary storage.
-                // Remove the previous duplicate copy.
                 try {
                     localStorage.removeItem(key);
                 } catch (error) {
@@ -433,6 +424,41 @@
             Object.keys(value).length > 0
         );
     }
+
+    // ==========================================
+    // 7A. MIGRATION HELPERS
+    // ==========================================
+
+    function getMigrationKey(ownerId, projectRef) {
+
+        return `cafeMigration:${ownerId}:${projectRef}`;
+    }
+
+    function createMigrationFingerprint(settings, products) {
+
+        const data = JSON.stringify({
+            settings,
+            products
+        });
+
+        let hash = 2166136261;
+
+        for (let i = 0; i < data.length; i++) {
+
+            hash ^= data.charCodeAt(i);
+
+            hash = Math.imul(
+                hash,
+                16777619
+            );
+        }
+
+        return `${data.length}-${(hash >>> 0).toString(16)}`;
+    }
+
+    // ==========================================
+    // CONNECTION STATUS
+    // ==========================================
 
     function setConnectionStatus(updates) {
 
@@ -912,89 +938,229 @@
         return await invokeGateway(action, payload);
     }
 
-    // 
     // ==========================================
     // 14. LOCAL DATA MIGRATION
     // ==========================================
 
-async function migrateLocalData(ownerId, projectRef) {
+    async function migrateLocalData(ownerId, projectRef) {
 
-    // ======================================
-    // 1. READ LOCAL DATA
-    // ======================================
+        // 1. READ LOCAL DATA
 
-    const localSettings = await readPersistentStorage(
-        STORAGE_KEYS.settings,
-        {}
-    );
-
-    const localProducts = await readPersistentStorage(
-        STORAGE_KEYS.products,
-        []
-    );
-
-    if (!isPlainObject(localSettings)) {
-        throw new Error(
-            "Your local business settings could not be checked safely."
+        const localSettings = await readPersistentStorage(
+            STORAGE_KEYS.settings,
+            {}
         );
-    }
 
-    if (!Array.isArray(localProducts)) {
-        throw new Error(
-            "Your local products could not be checked safely."
+        const localProducts = await readPersistentStorage(
+            STORAGE_KEYS.products,
+            []
         );
-    }
 
-    // ======================================
-    // 2. CHECK PREVIOUS MIGRATION
-    // ======================================
+        if (!isPlainObject(localSettings)) {
+            throw new Error(
+                "Your local business settings could not be checked safely."
+            );
+        }
 
-    const migrationKey = getMigrationKey(
-        ownerId,
-        projectRef
-    );
+        if (!Array.isArray(localProducts)) {
+            throw new Error(
+                "Your local products could not be checked safely."
+            );
+        }
 
-    const fingerprint = createMigrationFingerprint(
-        localSettings,
-        localProducts
-    );
+        // 2. CHECK PREVIOUS MIGRATION
 
-    const previousMigration = await readPersistentStorage(
-        migrationKey,
-        null
-    );
+        const migrationKey = getMigrationKey(
+            ownerId,
+            projectRef
+        );
 
-    if (
-        previousMigration &&
-        previousMigration.status === "complete" &&
-        previousMigration.fingerprint === fingerprint
-    ) {
-        return {
-            migrated: false,
-            conflict: false,
-            message:
-                "Your existing business data has already been transferred to Supabase."
+        const fingerprint = createMigrationFingerprint(
+            localSettings,
+            localProducts
+        );
+
+        const previousMigration = await readPersistentStorage(
+            migrationKey,
+            null
+        );
+
+        if (
+            previousMigration &&
+            previousMigration.status === "complete" &&
+            previousMigration.fingerprint === fingerprint
+        ) {
+            return {
+                migrated: false,
+                conflict: false,
+                message:
+                    "Your existing business data has already been transferred to Supabase."
+            };
+        }
+
+        // 3. CHECK WHETHER LOCAL DATA EXISTS
+
+        const localHasSettings =
+            hasObjectContent(localSettings);
+
+        const localHasProducts =
+            localProducts.length > 0;
+
+        const localHasData =
+            localHasSettings || localHasProducts;
+
+        if (!localHasData) {
+
+            await writePersistentStorage(
+                migrationKey,
+                {
+                    status: "complete",
+                    fingerprint,
+                    completedAt: new Date().toISOString()
+                }
+            );
+
+            return {
+                migrated: false,
+                conflict: false,
+                message:
+                    "Your Supabase project is connected. There was no local business data to transfer."
+            };
+        }
+
+        // 4. RETRIEVE EXISTING REMOTE DATA
+
+        const remoteSettingsResult =
+            await invokeGateway("get_settings");
+
+        const remoteProductsResult =
+            await invokeGateway("get_products");
+
+        const remoteSettings =
+            isPlainObject(remoteSettingsResult.settings)
+                ? remoteSettingsResult.settings
+                : {};
+
+        const remoteProducts =
+            Array.isArray(remoteProductsResult.products)
+                ? remoteProductsResult.products
+                : [];
+
+        // 5. MERGE BUSINESS SETTINGS
+
+        let mergedSettings = {
+            ...remoteSettings,
+            ...localSettings
         };
-    }
 
-    // ======================================
-    // 3. CHECK WHETHER LOCAL DATA EXISTS
-    // ======================================
+        if (localHasSettings) {
 
-    const localHasSettings =
-        hasObjectContent(localSettings);
+            const businessName = String(
+                localSettings.businessName ||
+                remoteSettings.businessName ||
+                ""
+            ).trim();
 
-    const localHasProducts =
-        localProducts.length > 0;
+            if (businessName) {
 
-    const localHasData =
-        localHasSettings || localHasProducts;
+                const businessResult = await invokeGateway(
+                    "get_or_create_business",
+                    {
+                        businessName
+                    }
+                );
 
-    // IMPORTANT:
-    // Do not contact the remote database when
-    // there is absolutely nothing to migrate.
+                const businessId =
+                    businessResult?.business?.businessId;
 
-    if (!localHasData) {
+                if (!businessId) {
+                    throw new Error(
+                        "Your Business ID could not be confirmed. Your local data has been preserved."
+                    );
+                }
+
+                mergedSettings.businessId = businessId;
+            }
+
+            await invokeGateway(
+                "save_settings",
+                {
+                    settings: mergedSettings
+                }
+            );
+        }
+
+        // 6. MERGE PRODUCTS
+
+        if (localHasProducts) {
+
+            const productMap = new Map();
+
+            for (const product of remoteProducts) {
+
+                if (!isPlainObject(product)) {
+                    throw new Error(
+                        "An existing Supabase product could not be read safely."
+                    );
+                }
+
+                const productId = String(
+                    product.id ||
+                    product.product_id ||
+                    ""
+                ).trim();
+
+                if (!productId) {
+                    throw new Error(
+                        "An existing Supabase product has no ID. Your products have been preserved."
+                    );
+                }
+
+                productMap.set(productId, {
+                    ...product,
+                    id: productId
+                });
+            }
+
+            for (const product of localProducts) {
+
+                if (!isPlainObject(product)) {
+                    throw new Error(
+                        "One of your local products is invalid."
+                    );
+                }
+
+                const productId = String(
+                    product.id ||
+                    product.product_id ||
+                    ""
+                ).trim();
+
+                if (!productId) {
+                    throw new Error(
+                        "One of your local products has no ID. Please check your product list."
+                    );
+                }
+
+                productMap.set(productId, {
+                    ...product,
+                    id: productId
+                });
+            }
+
+            const mergedProducts = Array.from(
+                productMap.values()
+            );
+
+            await invokeGateway(
+                "save_products",
+                {
+                    products: mergedProducts
+                }
+            );
+        }
+
+        // 7. CONFIRM MIGRATION
 
         await writePersistentStorage(
             migrationKey,
@@ -1006,173 +1172,12 @@ async function migrateLocalData(ownerId, projectRef) {
         );
 
         return {
-            migrated: false,
+            migrated: true,
             conflict: false,
             message:
-                "Your Supabase project is connected. There was no local business data to transfer."
+                "Your local business settings and products have been successfully transferred and combined with your Supabase data."
         };
     }
-
-    // ======================================
-    // 4. RETRIEVE EXISTING REMOTE DATA
-    // ======================================
-
-    const remoteSettingsResult =
-        await invokeGateway("get_settings");
-
-    const remoteProductsResult =
-        await invokeGateway("get_products");
-
-    const remoteSettings =
-        isPlainObject(remoteSettingsResult.settings)
-            ? remoteSettingsResult.settings
-            : {};
-
-    const remoteProducts =
-        Array.isArray(remoteProductsResult.products)
-            ? remoteProductsResult.products
-            : [];
-
-    // ======================================
-    // 5. MERGE BUSINESS SETTINGS
-    // ======================================
-
-    let mergedSettings = {
-        ...remoteSettings,
-        ...localSettings
-    };
-
-    if (localHasSettings) {
-
-        const businessName = String(
-            localSettings.businessName ||
-            remoteSettings.businessName ||
-            ""
-        ).trim();
-
-        if (businessName) {
-
-            const businessResult = await invokeGateway(
-                "get_or_create_business",
-                {
-                    businessName
-                }
-            );
-
-            const businessId =
-                businessResult?.business?.businessId;
-
-            if (!businessId) {
-                throw new Error(
-                    "Your Business ID could not be confirmed. Your local data has been preserved."
-                );
-            }
-
-            mergedSettings.businessId = businessId;
-        }
-
-        await invokeGateway(
-            "save_settings",
-            {
-                settings: mergedSettings
-            }
-        );
-    }
-
-    // ======================================
-    // 6. MERGE PRODUCTS
-    // ======================================
-
-    if (localHasProducts) {
-
-        const productMap = new Map();
-
-        // Existing remote products first.
-        for (const product of remoteProducts) {
-
-            if (!isPlainObject(product)) {
-                throw new Error(
-                    "An existing Supabase product could not be read safely."
-                );
-            }
-
-            const productId = String(
-                product.id ||
-                product.product_id ||
-                ""
-            ).trim();
-
-            if (!productId) {
-                throw new Error(
-                    "An existing Supabase product has no ID. Your products have been preserved."
-                );
-            }
-
-            productMap.set(productId, {
-                ...product,
-                id: productId
-            });
-        }
-
-        // Local products take priority when IDs match.
-        for (const product of localProducts) {
-
-            if (!isPlainObject(product)) {
-                throw new Error(
-                    "One of your local products is invalid."
-                );
-            }
-
-            const productId = String(
-                product.id ||
-                product.product_id ||
-                ""
-            ).trim();
-
-            if (!productId) {
-                throw new Error(
-                    "One of your local products has no ID. Please check your product list."
-                );
-            }
-
-            productMap.set(productId, {
-                ...product,
-                id: productId
-            });
-        }
-
-        const mergedProducts = Array.from(
-            productMap.values()
-        );
-
-        await invokeGateway(
-            "save_products",
-            {
-                products: mergedProducts
-            }
-        );
-    }
-
-    // ======================================
-    // 7. CONFIRM MIGRATION
-    // ======================================
-
-    await writePersistentStorage(
-        migrationKey,
-        {
-            status: "complete",
-            fingerprint,
-            completedAt: new Date().toISOString()
-        }
-    );
-
-    return {
-        migrated: true,
-        conflict: false,
-        message:
-            "Your local business settings and products have been successfully transferred and combined with your Supabase data."
-    };
-}
 
     // ==========================================
     // 15. CONNECTION MODE
@@ -1403,7 +1408,6 @@ async function migrateLocalData(ownerId, projectRef) {
             );
         }
 
-        // Retrieve or create the permanent Business ID.
         const businessResult = await invokeGateway(
             "get_or_create_business",
             {
@@ -1425,7 +1429,6 @@ async function migrateLocalData(ownerId, projectRef) {
             businessId
         };
 
-        // LOCAL MODE: IndexedDB only.
         if (isLocalMode()) {
 
             return await writePersistentStorage(
@@ -1434,7 +1437,6 @@ async function migrateLocalData(ownerId, projectRef) {
             );
         }
 
-        // PUBLIC MODE: connected Supabase.
         const result = await callPublicGateway(
             "save_settings",
             {
@@ -1479,7 +1481,6 @@ async function migrateLocalData(ownerId, projectRef) {
             );
         }
 
-        // LOCAL MODE: IndexedDB only.
         if (isLocalMode()) {
 
             return await writePersistentStorage(
@@ -1488,7 +1489,6 @@ async function migrateLocalData(ownerId, projectRef) {
             );
         }
 
-        // PUBLIC MODE: connected Supabase.
         const result = await callPublicGateway(
             "save_products",
             { products }
