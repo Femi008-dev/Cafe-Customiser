@@ -9,7 +9,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const connection = window.CafeConnection;
 
+    const customerConfig = window.CAFE_CUSTOMER_CONFIG || {};
+    const deploymentConfig = window.CAFE_DEPLOYMENT_CONFIG || {};
+
     const CUSTOMER_GATEWAY =
+        customerConfig.gatewayUrl ||
         "https://cpytvevvafcybkppzqde.supabase.co/functions/v1/cafe-customer-gateway";
 
     const methodButtons = document.querySelectorAll(
@@ -47,10 +51,54 @@ document.addEventListener("DOMContentLoaded", async () => {
         document.getElementById("siteBusinessName");
 
     // ==========================================
-    // 2. LOAD CART AND SETTINGS
+    // 2. SAFE STORAGE HELPERS
+    // ==========================================
+
+    function readStorage(key, fallback = null) {
+
+        try {
+
+            const value = localStorage.getItem(key);
+
+            return value ? JSON.parse(value) : fallback;
+
+        } catch (error) {
+
+            console.warn(`Could not read ${key}:`, error);
+
+            return fallback;
+
+        }
+
+    }
+
+    function writeStorage(key, value) {
+
+        try {
+
+            localStorage.setItem(
+                key,
+                JSON.stringify(value)
+            );
+
+            return true;
+
+        } catch (error) {
+
+            console.error(`Could not save ${key}:`, error);
+
+            return false;
+
+        }
+
+    }
+
+    // ==========================================
+    // 3. LOAD CART AND SETTINGS
     // ==========================================
 
     let cart = [];
+
     let settings = {};
 
     try {
@@ -59,7 +107,19 @@ document.addEventListener("DOMContentLoaded", async () => {
             connection &&
             typeof connection.getLocalCart === "function"
         ) {
-            cart = await connection.getLocalCart();
+
+            const connectionCart =
+                await connection.getLocalCart();
+
+            if (
+                Array.isArray(connectionCart) &&
+                connectionCart.length
+            ) {
+
+                cart = connectionCart;
+
+            }
+
         }
 
     } catch (error) {
@@ -68,23 +128,22 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     }
 
-    // Use shared browser cart as a fallback.
+    // Browser cart fallback.
 
-    if (!Array.isArray(cart) || !cart.length) {
+    if (!cart.length) {
 
-        try {
+        const browserCart =
+            readStorage("brewCart", []);
 
-            cart = JSON.parse(
-                localStorage.getItem("brewCart") || "[]"
-            );
+        if (Array.isArray(browserCart)) {
 
-        } catch {
-
-            cart = [];
+            cart = browserCart;
 
         }
 
     }
+
+    // Load saved settings.
 
     try {
 
@@ -92,7 +151,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             connection &&
             typeof connection.getLocalSettings === "function"
         ) {
-            settings = await connection.getLocalSettings() || {};
+
+            settings =
+                await connection.getLocalSettings() || {};
+
         }
 
     } catch (error) {
@@ -101,35 +163,43 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     }
 
-    // Browser fallback for local preview.
+    // Local preview fallback.
 
-    if (!settings || !Object.keys(settings).length) {
+    if (
+        !settings ||
+        !Object.keys(settings).length
+    ) {
 
-        try {
-
-            settings = JSON.parse(
-                localStorage.getItem("cafeSettingsDraft") || "{}"
-            );
-
-        } catch {
-
-            settings = {};
-
-        }
+        settings =
+            readStorage("cafeSettingsDraft", {});
 
     }
-
-    cart = Array.isArray(cart) ? cart : [];
 
     settings =
         settings && typeof settings === "object"
             ? settings
             : {};
 
-    if (businessNameElement && settings.businessName) {
+    cart = Array.isArray(cart) ? cart : [];
 
-        businessNameElement.textContent =
-            settings.businessName;
+    // ==========================================
+    // 4. BUSINESS INFORMATION
+    // ==========================================
+
+    const businessId =
+        settings.businessId ||
+        customerConfig.businessId ||
+        deploymentConfig.businessId ||
+        "";
+
+    const businessName =
+        settings.businessName ||
+        deploymentConfig.businessName ||
+        "";
+
+    if (businessNameElement && businessName) {
+
+        businessNameElement.textContent = businessName;
 
     }
 
@@ -144,7 +214,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 3. CHECKOUT STATE
+    // 5. CHECKOUT STATE
     // ==========================================
 
     let selectedMethod = "";
@@ -167,11 +237,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         return cart.reduce((sum, item) => {
 
-            const quantity = Number(item.quantity) || 1;
+            const quantity =
+                Number(item.quantity) || 1;
 
-            const price = Number(item.price) || 0;
+            const price =
+                Number(item.price) || 0;
 
-            return sum + (price * quantity);
+            return sum + price * quantity;
 
         }, 0);
 
@@ -193,7 +265,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 4. SAFE HTML TEXT
+    // 6. SAFE HTML TEXT
     // ==========================================
 
     function escapeHTML(value) {
@@ -216,7 +288,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 5. DISPLAY CART ITEMS
+    // 7. DISPLAY CART ITEMS
     // ==========================================
 
     function renderCart() {
@@ -249,15 +321,23 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             const optionText = [
 
-                ...options,
+                ...options.map(option => {
+
+                    if (typeof option === "string") {
+                        return option;
+                    }
+
+                    return option.name || "";
+
+                }),
 
                 ...customisations.map(option => {
 
-                    return `${option.group}: ${option.name}`;
+                    return `${option.group || ""}: ${option.name || ""}`;
 
                 })
 
-            ].join(", ");
+            ].filter(Boolean).join(", ");
 
             itemElement.innerHTML = `
 
@@ -288,7 +368,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 6. UPDATE TOTALS
+    // 8. UPDATE TOTALS
     // ==========================================
 
     function updateTotals() {
@@ -323,14 +403,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 7. SHOW CORRECT CUSTOMER SECTION
+    // 9. SHOW CORRECT CUSTOMER SECTION
     // ==========================================
 
     function updateCustomerDetails() {
 
         if (!customerDetails) return;
-
-        // Hide every section first.
 
         customerDetails.hidden = !selectedMethod;
 
@@ -346,36 +424,28 @@ document.addEventListener("DOMContentLoaded", async () => {
             deliverySection.hidden = true;
         }
 
-        // Show only the selected section.
+        if (selectedMethod === "Dine In" && dineInSection) {
 
-        if (selectedMethod === "Dine In") {
-
-            if (dineInSection) {
-                dineInSection.hidden = false;
-            }
+            dineInSection.hidden = false;
 
         }
 
-        if (selectedMethod === "Takeaway") {
+        if (selectedMethod === "Takeaway" && takeawaySection) {
 
-            if (takeawaySection) {
-                takeawaySection.hidden = false;
-            }
+            takeawaySection.hidden = false;
 
         }
 
-        if (selectedMethod === "Delivery") {
+        if (selectedMethod === "Delivery" && deliverySection) {
 
-            if (deliverySection) {
-                deliverySection.hidden = false;
-            }
+            deliverySection.hidden = false;
 
         }
 
     }
 
     // ==========================================
-    // 8. ORDER METHOD BUTTONS
+    // 10. ORDER METHOD BUTTONS
     // ==========================================
 
     methodButtons.forEach(button => {
@@ -393,8 +463,6 @@ document.addEventListener("DOMContentLoaded", async () => {
             selectedMethod =
                 button.dataset.method ||
                 button.textContent.trim();
-
-            // Clear old table selection when changing method.
 
             selectedTable = "";
 
@@ -415,7 +483,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     // ==========================================
-    // 9. TABLE SELECTION
+    // 11. TABLE SELECTION
     // ==========================================
 
     const tableButtons = document.querySelectorAll(
@@ -443,7 +511,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     // ==========================================
-    // 10. FIELD HELPERS
+    // 12. FIELD HELPERS
     // ==========================================
 
     function getFieldValue(id) {
@@ -457,7 +525,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 11. VALIDATE CHECKOUT
+    // 13. VALIDATE CHECKOUT
     // ==========================================
 
     function validateCheckout() {
@@ -540,7 +608,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 12. CREATE ORDER
+    // 14. CREATE ORDER
     // ==========================================
 
     function buildOrder() {
@@ -555,7 +623,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             return {
 
-                productId: item.productId || null,
+                productId:
+                    item.productId ||
+                    item.id ||
+                    null,
 
                 name: getProductName(item),
 
@@ -576,9 +647,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
                         ? item.customisations.map(option => ({
 
-                            group: option.group,
+                            group: option.group || "",
 
-                            name: option.name,
+                            name: option.name || "",
 
                             price: Number(option.price) || 0
 
@@ -623,6 +694,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         return {
 
             orderNumber: "ORD" + Date.now(),
+
+            businessId: businessId || null,
 
             method: selectedMethod,
 
@@ -671,16 +744,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 13. CLEAR CUSTOMER CART
+    // 15. CLEAR CUSTOMER CART
     // ==========================================
 
     async function clearCustomerCart() {
 
-        // Clear the shared browser cart.
-
         localStorage.removeItem("brewCart");
-
-        // Keep CafeConnection in sync when available.
 
         if (
             connection &&
@@ -701,46 +770,36 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 14. SAVE LOCAL ORDER
+    // 16. SAVE LOCAL ORDER
     // ==========================================
 
     async function saveLocalOrder(order) {
 
-        /*
-          The current CafeConnection does not provide
-          saveLocalOrder(). Therefore, save the order
-          directly in browser storage for Local Mode.
-        */
+        const savedOrders =
+            readStorage("cafeOrders", []);
 
-        let savedOrders = [];
+        const orders =
+            Array.isArray(savedOrders)
+                ? savedOrders
+                : [];
 
-        try {
+        orders.push(order);
 
-            savedOrders = JSON.parse(
-                localStorage.getItem("cafeOrders") || "[]"
+        if (!writeStorage("cafeOrders", orders)) {
+
+            throw new Error(
+                "Your order could not be saved. Please try again."
             );
-
-            if (!Array.isArray(savedOrders)) {
-                savedOrders = [];
-            }
-
-        } catch {
-
-            savedOrders = [];
 
         }
 
-        savedOrders.push(order);
+        if (!writeStorage("cafeCurrentOrder", order)) {
 
-        localStorage.setItem(
-            "cafeOrders",
-            JSON.stringify(savedOrders)
-        );
+            throw new Error(
+                "Your order details could not be saved. Please try again."
+            );
 
-        localStorage.setItem(
-            "cafeCurrentOrder",
-            JSON.stringify(order)
-        );
+        }
 
         await clearCustomerCart();
 
@@ -749,12 +808,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 15. SUBMIT PUBLIC ORDER
+    // 17. SUBMIT PUBLIC ORDER
     // ==========================================
 
     async function submitPublicOrder(order) {
-
-        const businessId = settings.businessId;
 
         if (!businessId) {
 
@@ -790,7 +847,19 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         });
 
-        const result = await response.json();
+        let result;
+
+        try {
+
+            result = await response.json();
+
+        } catch {
+
+            throw new Error(
+                "The server returned an invalid response. Please try again."
+            );
+
+        }
 
         if (!response.ok || !result.success) {
 
@@ -812,7 +881,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         }
 
-        // Store the access token for later payment actions.
+        // Keep the access token for payment actions.
 
         localStorage.setItem(
             `cafeOrderAccess_${result.order.id}`,
@@ -845,10 +914,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         };
 
-        localStorage.setItem(
-            "cafeCurrentOrder",
-            JSON.stringify(savedOrder)
-        );
+        if (!writeStorage("cafeCurrentOrder", savedOrder)) {
+
+            throw new Error(
+                "Your order was submitted, but its confirmation details could not be saved. Please contact the café before submitting again."
+            );
+
+        }
 
         await clearCustomerCart();
 
@@ -857,7 +929,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 16. PLACE ORDER
+    // 18. PLACE ORDER
     // ==========================================
 
     async function placeOrder() {
@@ -914,7 +986,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 17. PLACE ORDER BUTTON
+    // 19. PLACE ORDER BUTTON
     // ==========================================
 
     if (placeOrderButton) {
@@ -927,7 +999,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 18. INITIAL DISPLAY
+    // 20. INITIAL DISPLAY
     // ==========================================
 
     updateCustomerDetails();
