@@ -1,5 +1,5 @@
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
 
     "use strict";
 
@@ -27,6 +27,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const quantitySection = document.querySelector(".quantity-section");
     const originalOptions = document.querySelector(".custom-options");
+
+    const productPage = document.getElementById("productPage");
+    const productLoading = document.getElementById("productLoading");
 
     const connection = window.CafeConnection;
 
@@ -63,107 +66,154 @@ document.addEventListener("DOMContentLoaded", () => {
     // ======================================
 
     function formatPrice(amount) {
+
         return "₦" + Number(amount || 0).toLocaleString("en-NG");
+
     }
 
     // ======================================
-    // 5. CART HELPERS
+    // 5. PAGE DISPLAY HELPERS
+    // ======================================
+
+    function showProductPage() {
+
+        if (productLoading) {
+            productLoading.hidden = true;
+        }
+
+        if (productPage) {
+            productPage.hidden = false;
+        }
+
+    }
+
+    function showProductError(title, message) {
+
+        showProductPage();
+
+        drinkName.textContent = title;
+        drinkDescription.textContent = message;
+        drinkPrice.textContent = "";
+
+        drinkImage.removeAttribute("src");
+
+        addToCart.disabled = true;
+
+    }
+
+    // ======================================
+    // 6. CART HELPERS
     // ======================================
 
     function getCart() {
+
         try {
+
             let savedCart;
 
             if (
                 connection &&
                 typeof connection.getLocalCart === "function"
             ) {
+
                 savedCart = connection.getLocalCart();
+
             } else {
+
                 savedCart = JSON.parse(
                     localStorage.getItem("brewCart") || "[]"
                 );
+
             }
 
-            return Array.isArray(savedCart) ? savedCart : [];
+            return Array.isArray(savedCart)
+                ? savedCart
+                : [];
 
         } catch (error) {
+
             console.error("Could not load cart:", error);
+
             return [];
+
         }
+
     }
 
     function saveCart(cart) {
-
-        // Save directly to the shared cart storage key.
-        // This also protects the cart if the connection
-        // helper is unavailable.
 
         localStorage.setItem(
             "brewCart",
             JSON.stringify(cart)
         );
 
-        // Keep the shared connection system in sync.
-
         if (
             connection &&
             typeof connection.saveLocalCart === "function"
         ) {
+
             connection.saveLocalCart(cart);
+
         }
+
     }
 
     function addCartItem(cartItem) {
+
         try {
+
             const cart = getCart();
 
             cart.push(cartItem);
 
             saveCart(cart);
 
-            // Confirm that the item was actually saved.
             const savedCart = JSON.parse(
                 localStorage.getItem("brewCart") || "[]"
             );
 
-            if (!Array.isArray(savedCart) || !savedCart.length) {
+            if (!Array.isArray(savedCart)) {
+
                 throw new Error("Cart could not be verified.");
+
             }
 
             window.location.assign("cart.html");
 
         } catch (error) {
+
             console.error("Could not save cart:", error);
 
             alert(
                 "Your item could not be added to the cart. Please try again."
             );
+
         }
+
     }
 
     // ======================================
-    // 6. QUANTITY CONTROLS
+    // 7. QUANTITY CONTROLS
     // ======================================
 
     let quantity = 1;
-
-    // Both original and custom products will use
-    // this same price-refresh connection.
 
     let refreshDisplayedPrice = function () {};
 
     quantityDisplay.textContent = quantity;
 
     function increaseQuantity() {
+
         quantity++;
 
         quantityDisplay.textContent = quantity;
 
         refreshDisplayedPrice();
+
     }
 
     function decreaseQuantity() {
+
         if (quantity > 1) {
             quantity--;
         }
@@ -171,426 +221,715 @@ document.addEventListener("DOMContentLoaded", () => {
         quantityDisplay.textContent = quantity;
 
         refreshDisplayedPrice();
+
     }
 
-    increaseQty.addEventListener("click", increaseQuantity);
-    decreaseQty.addEventListener("click", decreaseQuantity);
+    increaseQty.addEventListener(
+        "click",
+        increaseQuantity
+    );
+
+    decreaseQty.addEventListener(
+        "click",
+        decreaseQuantity
+    );
 
     // ======================================
-    // 7. DISPLAY PRODUCT INFORMATION
+    // 8. DISPLAY PRODUCT INFORMATION
     // ======================================
 
     function displayProduct(product) {
 
-        drinkName.textContent = product.name || "Product";
+        drinkName.textContent =
+            product.name || "Product";
 
         drinkDescription.textContent =
             product.description || "";
 
-        drinkImage.src = product.image || "";
+        if (product.image) {
 
-        drinkImage.alt = product.name || "Product image";
+            drinkImage.src = product.image;
+
+        } else {
+
+            drinkImage.removeAttribute("src");
+
+        }
+
+        drinkImage.alt =
+            product.name || "Product image";
 
         document.title =
-            (product.name || "Product") + " | Product Details";
+            (product.name || "Product") +
+            " | Product Details";
+
     }
 
     // ======================================
-    // 8. CUSTOM PRODUCTS
+    // 9. CUSTOMER GATEWAY CONFIGURATION
+    // ======================================
+
+    function getCustomerConfig() {
+
+        return window.CAFE_CUSTOMER_CONFIG || {};
+
+    }
+
+    async function getPublicProducts() {
+
+        const config = getCustomerConfig();
+
+        if (
+            !config.gatewayUrl ||
+            !config.businessId
+        ) {
+
+            throw new Error(
+                "Customer website configuration is incomplete."
+            );
+
+        }
+
+        const response = await fetch(config.gatewayUrl, {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+
+                action: "get_public_products",
+
+                payload: {
+                    businessId: config.businessId
+                }
+
+            })
+
+        });
+
+        if (!response.ok) {
+
+            throw new Error(
+                "Could not connect to the business product catalogue."
+            );
+
+        }
+
+        const result = await response.json();
+
+        if (result.error) {
+
+            throw new Error(
+                result.error.message ||
+                result.error ||
+                "Could not retrieve products."
+            );
+
+        }
+
+        // Support common response shapes.
+
+        const products =
+            Array.isArray(result)
+                ? result
+                : Array.isArray(result.products)
+                    ? result.products
+                    : Array.isArray(result.data)
+                        ? result.data
+                        : Array.isArray(result.data?.products)
+                            ? result.data.products
+                            : [];
+
+        return products;
+
+    }
+
+    // ======================================
+    // 10. LOAD SAVED PRODUCTS
+    // ======================================
+
+    async function loadSavedProducts() {
+
+        const config = getCustomerConfig();
+
+        // Public customer website:
+        // Retrieve products through the customer gateway.
+
+        if (
+            config.gatewayUrl &&
+            config.businessId
+        ) {
+
+            return await getPublicProducts();
+
+        }
+
+        // Local preview:
+        // Use the Café Customiser connection system.
+
+        if (
+            connection &&
+            typeof connection.initialize === "function"
+        ) {
+
+            await connection.initialize();
+
+        }
+
+        if (
+            connection &&
+            typeof connection.getProducts === "function"
+        ) {
+
+            const products = await connection.getProducts();
+
+            return Array.isArray(products)
+                ? products
+                : [];
+
+        }
+
+        // Older local preview fallback.
+
+        try {
+
+            const products = JSON.parse(
+                localStorage.getItem("cafeProductsDraft") || "[]"
+            );
+
+            return Array.isArray(products)
+                ? products
+                : [];
+
+        } catch (error) {
+
+            console.error(
+                "Could not read local products:",
+                error
+            );
+
+            return [];
+
+        }
+
+    }
+
+    // ======================================
+    // 11. LOAD CUSTOM PRODUCT
     // ======================================
 
     if (customProductId) {
 
-        let products = [];
-
         try {
-            if (
-                connection &&
-                typeof connection.getLocalProducts === "function"
-            ) {
-                products = connection.getLocalProducts();
-            } else {
-                products = JSON.parse(
-                    localStorage.getItem("cafeProductsDraft") || "[]"
+
+            const products = await loadSavedProducts();
+
+            const product = products.find(item =>
+
+                String(item.id) === String(customProductId)
+
+            );
+
+            if (!product) {
+
+                console.error(
+                    "Product not found.",
+                    {
+                        requestedProductId: customProductId,
+                        availableProducts: products
+                    }
                 );
-            }
 
-            if (!Array.isArray(products)) {
-                products = [];
-            }
-
-        } catch (error) {
-            console.error("Could not load products:", error);
-            products = [];
-        }
-
-        const product = products.find(item =>
-            String(item.id) === String(customProductId)
-        );
-
-        if (!product) {
-            drinkName.textContent = "Product not found";
-
-            drinkDescription.textContent =
-                "This product may have been removed.";
-
-            drinkPrice.textContent = "";
-
-            addToCart.disabled = true;
-
-            return;
-        }
-
-        displayProduct(product);
-
-        // ======================================
-        // 9. DETERMINE PRICING TYPE
-        // ======================================
-
-        let pricingType = product.pricingType;
-
-        if (!pricingType) {
-            if (product.prices) {
-                pricingType = "sizes";
-            } else if (product.price !== undefined) {
-                pricingType = "fixed";
-            } else {
-                pricingType = "sizes";
-            }
-        }
-
-        let selectedSize = null;
-        let basePrice = 0;
-        let availableSizes = [];
-
-        if (pricingType === "fixed") {
-
-            basePrice = Number(product.price);
-
-            if (
-                !Number.isFinite(basePrice) ||
-                basePrice <= 0
-            ) {
-                drinkName.textContent =
-                    "Product pricing unavailable";
-
-                drinkDescription.textContent =
-                    "Please check this product's price in Café Customiser.";
-
-                addToCart.disabled = true;
+                showProductError(
+                    "Product not found",
+                    "This product could not be found in the saved product catalogue."
+                );
 
                 return;
+
             }
 
-        } else {
+            showProductPage();
 
-            const prices = product.prices || {};
+            displayProduct(product);
 
-            const sizeLabels = {
-                small: "Small",
-                medium: "Medium",
-                large: "Large"
-            };
+            // ======================================
+            // 12. DETERMINE PRICING TYPE
+            // ======================================
 
-            availableSizes = Object.entries(sizeLabels)
-                .filter(([key]) => {
-                    const price = Number(prices[key]);
+            let pricingType = product.pricingType;
 
-                    return (
-                        Number.isFinite(price) &&
-                        price > 0
-                    );
-                })
-                .map(([key, label]) => ({
-                    key,
-                    label,
-                    price: Number(prices[key])
-                }));
+            if (!pricingType) {
 
-            if (!availableSizes.length) {
-                drinkName.textContent =
-                    "Product pricing unavailable";
+                if (product.prices) {
 
-                drinkDescription.textContent =
-                    "Please check the product prices in Café Customiser.";
+                    pricingType = "sizes";
 
-                addToCart.disabled = true;
-
-                return;
-            }
-
-            selectedSize = availableSizes[0];
-            basePrice = selectedSize.price;
-        }
-
-        // ======================================
-        // 10. HIDE ORIGINAL DEMO OPTIONS
-        // ======================================
-
-        if (originalOptions) {
-            originalOptions.hidden = true;
-        }
-
-        // ======================================
-        // 11. PRODUCT SIZE SELECTOR
-        // ======================================
-
-        const sizeSection = document.createElement("div");
-
-        sizeSection.className =
-            "option-group custom-product-size";
-
-        if (pricingType === "sizes") {
-
-            const sizeHeading = document.createElement("h3");
-
-            sizeHeading.textContent = "Choose your size";
-
-            const sizeChoices = document.createElement("div");
-
-            sizeChoices.className = "option-choices";
-
-            sizeSection.appendChild(sizeHeading);
-            sizeSection.appendChild(sizeChoices);
-
-            availableSizes.forEach(size => {
-
-                const button = document.createElement("button");
-
-                button.type = "button";
-
-                button.textContent =
-                    size.label + " - " + formatPrice(size.price);
-
-                if (size.key === selectedSize.key) {
-                    button.classList.add("selected");
-                }
-
-                button.addEventListener("click", () => {
-
-                    selectedSize = size;
-                    basePrice = size.price;
-
-                    sizeChoices.querySelectorAll("button")
-                        .forEach(btn => {
-                            btn.classList.remove("selected");
-                        });
-
-                    button.classList.add("selected");
-
-                    refreshDisplayedPrice();
-                });
-
-                sizeChoices.appendChild(button);
-            });
-
-            quantitySection.parentNode.insertBefore(
-                sizeSection,
-                quantitySection
-            );
-        }
-
-        // ======================================
-        // 12. PRODUCT CUSTOMISATIONS
-        // ======================================
-
-        const customisationContainer =
-            document.createElement("div");
-
-        customisationContainer.className =
-            "product-customisations";
-
-        quantitySection.parentNode.insertBefore(
-            customisationContainer,
-            quantitySection
-        );
-
-        const customisationGroups =
-            Array.isArray(product.customisations)
-                ? product.customisations
-                : [];
-
-        const selectedCustomisations = {};
-
-        customisationGroups.forEach((group, groupIndex) => {
-
-            if (
-                !group.title ||
-                !Array.isArray(group.options)
-            ) {
-                return;
-            }
-
-            const validOptions = group.options.filter(option =>
-                option.name &&
-                String(option.name).trim() !== ""
-            );
-
-            if (!validOptions.length) {
-                return;
-            }
-
-            const groupSection = document.createElement("div");
-
-            groupSection.className = "option-group";
-
-            const heading = document.createElement("h3");
-
-            heading.textContent = group.title;
-
-            const choices = document.createElement("div");
-
-            choices.className = "option-choices";
-
-            groupSection.appendChild(heading);
-            groupSection.appendChild(choices);
-
-            validOptions.forEach(option => {
-
-                const button = document.createElement("button");
-
-                button.type = "button";
-
-                const extraPrice = option.isFree
-                    ? 0
-                    : Math.max(0, Number(option.price) || 0);
-
-                if (option.isFree) {
-                    button.textContent =
-                        option.name + " (Free)";
-                } else if (extraPrice > 0) {
-                    button.textContent =
-                        option.name + " +₦" +
-                        extraPrice.toLocaleString("en-NG");
                 } else {
-                    button.textContent =
-                        option.name + " (Included)";
+
+                    pricingType = "fixed";
+
                 }
 
-                button.addEventListener("click", () => {
+            }
 
-                    const alreadySelected =
-                        button.classList.contains("selected");
+            let selectedSize = null;
 
-                    choices.querySelectorAll("button")
-                        .forEach(btn => {
-                            btn.classList.remove("selected");
-                        });
+            let basePrice = 0;
 
-                    if (alreadySelected) {
-                        delete selectedCustomisations[groupIndex];
-                    } else {
+            let availableSizes = [];
+
+            if (pricingType === "fixed") {
+
+                basePrice = Number(product.price);
+
+                if (
+                    !Number.isFinite(basePrice) ||
+                    basePrice <= 0
+                ) {
+
+                    showProductError(
+                        "Product pricing unavailable",
+                        "Please check this product's price in Café Customiser."
+                    );
+
+                    return;
+
+                }
+
+            } else {
+
+                const prices = product.prices || {};
+
+                const sizeLabels = {
+
+                    small: "Small",
+                    medium: "Medium",
+                    large: "Large"
+
+                };
+
+                availableSizes =
+                    Object.entries(sizeLabels)
+
+                        .filter(([key]) => {
+
+                            const price =
+                                Number(prices[key]);
+
+                            return (
+                                Number.isFinite(price) &&
+                                price > 0
+                            );
+
+                        })
+
+                        .map(([key, label]) => ({
+
+                            key,
+                            label,
+                            price: Number(prices[key])
+
+                        }));
+
+                if (!availableSizes.length) {
+
+                    showProductError(
+                        "Product pricing unavailable",
+                        "Please check the product prices in Café Customiser."
+                    );
+
+                    return;
+
+                }
+
+                selectedSize = availableSizes[0];
+
+                basePrice = selectedSize.price;
+
+            }
+
+            // ======================================
+            // 13. HIDE ORIGINAL DEMO OPTIONS
+            // ======================================
+
+            if (originalOptions) {
+
+                originalOptions.hidden = true;
+
+            }
+
+            // ======================================
+            // 14. PRODUCT SIZE SELECTOR
+            // ======================================
+
+            if (pricingType === "sizes") {
+
+                const sizeSection =
+                    document.createElement("div");
+
+                sizeSection.className =
+                    "option-group custom-product-size";
+
+                const sizeHeading =
+                    document.createElement("h3");
+
+                sizeHeading.textContent =
+                    "Choose your size";
+
+                const sizeChoices =
+                    document.createElement("div");
+
+                sizeChoices.className =
+                    "option-choices";
+
+                sizeSection.appendChild(sizeHeading);
+
+                sizeSection.appendChild(sizeChoices);
+
+                availableSizes.forEach(size => {
+
+                    const button =
+                        document.createElement("button");
+
+                    button.type = "button";
+
+                    button.textContent =
+                        size.label +
+                        " - " +
+                        formatPrice(size.price);
+
+                    if (size.key === selectedSize.key) {
 
                         button.classList.add("selected");
 
-                        selectedCustomisations[groupIndex] = {
-                            group: group.title,
-                            name: option.name,
-                            price: extraPrice
-                        };
                     }
 
-                    refreshDisplayedPrice();
+                    button.addEventListener(
+                        "click",
+                        () => {
+
+                            selectedSize = size;
+
+                            basePrice = size.price;
+
+                            sizeChoices
+                                .querySelectorAll("button")
+                                .forEach(btn => {
+
+                                    btn.classList.remove("selected");
+
+                                });
+
+                            button.classList.add("selected");
+
+                            refreshDisplayedPrice();
+
+                        }
+                    );
+
+                    sizeChoices.appendChild(button);
+
                 });
 
-                choices.appendChild(button);
-            });
-
-            customisationContainer.appendChild(groupSection);
-        });
-
-        // ======================================
-        // 13. CUSTOM PRODUCT PRICE CALCULATION
-        // ======================================
-
-        function calculateProductUnitPrice() {
-
-            let total = basePrice;
-
-            Object.values(selectedCustomisations)
-                .forEach(option => {
-                    total += option.price;
-                });
-
-            return total;
-        }
-
-        function updateCustomProductPrice() {
-
-            const unitPrice = calculateProductUnitPrice();
-
-            drinkPrice.textContent =
-                formatPrice(unitPrice * quantity);
-        }
-
-        // Connect quantity buttons to this product's
-        // correct price calculation.
-
-        refreshDisplayedPrice = updateCustomProductPrice;
-
-        updateCustomProductPrice();
-
-        // ======================================
-        // 14. ADD CUSTOM PRODUCT TO CART
-        // ======================================
-
-        addToCart.addEventListener("click", () => {
-
-            const unitPrice = calculateProductUnitPrice();
-
-            const chosenOptions = [];
-
-            if (pricingType === "sizes" && selectedSize) {
-                chosenOptions.push(
-                    "Size: " + selectedSize.label
+                quantitySection.parentNode.insertBefore(
+                    sizeSection,
+                    quantitySection
                 );
+
             }
 
-            Object.values(selectedCustomisations)
-                .forEach(option => {
-                    chosenOptions.push(
-                        option.group + ": " + option.name
+            // ======================================
+            // 15. PRODUCT CUSTOMISATIONS
+            // ======================================
+
+            const customisationContainer =
+                document.createElement("div");
+
+            customisationContainer.className =
+                "product-customisations";
+
+            quantitySection.parentNode.insertBefore(
+                customisationContainer,
+                quantitySection
+            );
+
+            const customisationGroups =
+                Array.isArray(product.customisations)
+                    ? product.customisations
+                    : [];
+
+            const selectedCustomisations = {};
+
+            customisationGroups.forEach(
+                (group, groupIndex) => {
+
+                    if (
+                        !group.title ||
+                        !Array.isArray(group.options)
+                    ) {
+
+                        return;
+
+                    }
+
+                    const validOptions =
+                        group.options.filter(option =>
+
+                            option.name &&
+                            String(option.name).trim() !== ""
+
+                        );
+
+                    if (!validOptions.length) {
+
+                        return;
+
+                    }
+
+                    const groupSection =
+                        document.createElement("div");
+
+                    groupSection.className =
+                        "option-group";
+
+                    const heading =
+                        document.createElement("h3");
+
+                    heading.textContent =
+                        group.title;
+
+                    const choices =
+                        document.createElement("div");
+
+                    choices.className =
+                        "option-choices";
+
+                    groupSection.appendChild(heading);
+
+                    groupSection.appendChild(choices);
+
+                    validOptions.forEach(option => {
+
+                        const button =
+                            document.createElement("button");
+
+                        button.type = "button";
+
+                        const extraPrice =
+                            option.isFree
+                                ? 0
+                                : Math.max(
+                                    0,
+                                    Number(option.price) || 0
+                                );
+
+                        if (option.isFree) {
+
+                            button.textContent =
+                                option.name + " (Free)";
+
+                        } else if (extraPrice > 0) {
+
+                            button.textContent =
+                                option.name +
+                                " +₦" +
+                                extraPrice.toLocaleString("en-NG");
+
+                        } else {
+
+                            button.textContent =
+                                option.name + " (Included)";
+
+                        }
+
+                        button.addEventListener(
+                            "click",
+                            () => {
+
+                                const alreadySelected =
+                                    button.classList.contains("selected");
+
+                                choices
+                                    .querySelectorAll("button")
+                                    .forEach(btn => {
+
+                                        btn.classList.remove("selected");
+
+                                    });
+
+                                if (alreadySelected) {
+
+                                    delete selectedCustomisations[
+                                        groupIndex
+                                    ];
+
+                                } else {
+
+                                    button.classList.add("selected");
+
+                                    selectedCustomisations[
+                                        groupIndex
+                                    ] = {
+
+                                        group: group.title,
+
+                                        name: option.name,
+
+                                        price: extraPrice
+
+                                    };
+
+                                }
+
+                                refreshDisplayedPrice();
+
+                            }
+                        );
+
+                        choices.appendChild(button);
+
+                    });
+
+                    customisationContainer.appendChild(
+                        groupSection
                     );
-                });
 
-            const cartItem = {
+                }
+            );
 
-                id: Date.now(),
+            // ======================================
+            // 16. CUSTOM PRODUCT PRICE CALCULATION
+            // ======================================
 
-                productId: product.id,
+            function calculateProductUnitPrice() {
 
-                pricingType,
+                let total = basePrice;
 
-                drink: product.name,
+                Object.values(selectedCustomisations)
+                    .forEach(option => {
 
-                name: product.name,
+                        total += option.price;
 
-                image: product.image,
+                    });
 
-                options: chosenOptions,
+                return total;
 
-                customisations:
-                    Object.values(selectedCustomisations),
+            }
 
-                selectedSize: selectedSize
-                    ? selectedSize.label
-                    : null,
+            function updateCustomProductPrice() {
 
-                quantity,
+                const unitPrice =
+                    calculateProductUnitPrice();
 
-                price: unitPrice,
+                drinkPrice.textContent =
+                    formatPrice(unitPrice * quantity);
 
-                total: unitPrice * quantity
-            };
+            }
 
-            addCartItem(cartItem);
-        });
+            refreshDisplayedPrice =
+                updateCustomProductPrice;
 
-        return;
+            updateCustomProductPrice();
+
+            // ======================================
+            // 17. ADD CUSTOM PRODUCT TO CART
+            // ======================================
+
+            addToCart.addEventListener(
+                "click",
+                () => {
+
+                    const unitPrice =
+                        calculateProductUnitPrice();
+
+                    const chosenOptions = [];
+
+                    if (
+                        pricingType === "sizes" &&
+                        selectedSize
+                    ) {
+
+                        chosenOptions.push(
+                            "Size: " + selectedSize.label
+                        );
+
+                    }
+
+                    Object.values(selectedCustomisations)
+                        .forEach(option => {
+
+                            chosenOptions.push(
+                                option.group +
+                                ": " +
+                                option.name
+                            );
+
+                        });
+
+                    const cartItem = {
+
+                        id: Date.now(),
+
+                        productId: product.id,
+
+                        pricingType,
+
+                        drink: product.name,
+
+                        name: product.name,
+
+                        image: product.image,
+
+                        options: chosenOptions,
+
+                        customisations:
+                            Object.values(selectedCustomisations),
+
+                        selectedSize:
+                            selectedSize
+                                ? selectedSize.label
+                                : null,
+
+                        quantity,
+
+                        price: unitPrice,
+
+                        total: unitPrice * quantity
+
+                    };
+
+                    addCartItem(cartItem);
+
+                }
+            );
+
+            return;
+
+        } catch (error) {
+
+            console.error(
+                "Custom product loading failed:",
+                error
+            );
+
+            showProductError(
+                "Unable to load product",
+                error.message ||
+                "Please refresh the page and try again."
+            );
+
+            return;
+
+        }
+
     }
 
     // ======================================
-    // 15. ORIGINAL BREW & CO. DRINKS
+    // 18. ORIGINAL BREW & CO. DRINKS
     // ======================================
 
     const drinks = {
@@ -600,7 +939,11 @@ document.addEventListener("DOMContentLoaded", () => {
             description: "Chilled espresso blended with smooth milk for a refreshing coffee experience.",
             price: 2500,
             image: "images/Iced-latte.JPEG",
-            sizes: { Small: 2000, Medium: 2500, Large: 3000 }
+            sizes: {
+                Small: 2000,
+                Medium: 2500,
+                Large: 3000
+            }
         },
 
         "cappuccino": {
@@ -608,7 +951,11 @@ document.addEventListener("DOMContentLoaded", () => {
             description: "Rich espresso topped with steamed milk and creamy foam.",
             price: 2800,
             image: "images/Cappuccino.JPEG",
-            sizes: { Small: 2300, Medium: 2800, Large: 3300 }
+            sizes: {
+                Small: 2300,
+                Medium: 2800,
+                Large: 3300
+            }
         },
 
         "mocha": {
@@ -616,7 +963,11 @@ document.addEventListener("DOMContentLoaded", () => {
             description: "A delicious blend of espresso, smooth milk and rich chocolate.",
             price: 3000,
             image: "images/Mocha.JPEG",
-            sizes: { Small: 2500, Medium: 3000, Large: 3500 }
+            sizes: {
+                Small: 2500,
+                Medium: 3000,
+                Large: 3500
+            }
         },
 
         "vanilla-latte": {
@@ -624,7 +975,11 @@ document.addEventListener("DOMContentLoaded", () => {
             description: "Smooth espresso and steamed milk infused with sweet vanilla.",
             price: 3000,
             image: "images/Vanilla-latte.JPEG",
-            sizes: { Small: 2500, Medium: 3000, Large: 3500 }
+            sizes: {
+                Small: 2500,
+                Medium: 3000,
+                Large: 3500
+            }
         },
 
         "espresso": {
@@ -632,7 +987,11 @@ document.addEventListener("DOMContentLoaded", () => {
             description: "A bold and rich shot of freshly brewed espresso.",
             price: 1800,
             image: "images/Espresso.JPEG",
-            sizes: { Single: 1800, Double: 2000, Triple: 2300 }
+            sizes: {
+                Single: 1800,
+                Double: 2000,
+                Triple: 2300
+            }
         },
 
         "americano": {
@@ -640,7 +999,11 @@ document.addEventListener("DOMContentLoaded", () => {
             description: "Rich espresso diluted with hot water for a smooth coffee taste.",
             price: 2200,
             image: "images/Americano.JPEG",
-            sizes: { Small: 1800, Medium: 2200, Large: 2600 }
+            sizes: {
+                Small: 1800,
+                Medium: 2200,
+                Large: 2600
+            }
         },
 
         "caramel-macchiato": {
@@ -648,7 +1011,11 @@ document.addEventListener("DOMContentLoaded", () => {
             description: "Espresso layered with creamy milk and sweet caramel.",
             price: 3500,
             image: "images/Caramel-macchiato.JPEG",
-            sizes: { Small: 3000, Medium: 3500, Large: 4000 }
+            sizes: {
+                Small: 3000,
+                Medium: 3500,
+                Large: 4000
+            }
         },
 
         "flat-white": {
@@ -656,7 +1023,11 @@ document.addEventListener("DOMContentLoaded", () => {
             description: "A smooth combination of espresso and velvety steamed milk.",
             price: 2800,
             image: "images/Flat-white.JPEG",
-            sizes: { Small: 2300, Medium: 2800, Large: 3300 }
+            sizes: {
+                Small: 2300,
+                Medium: 2800,
+                Large: 3300
+            }
         },
 
         "cold-brew": {
@@ -664,7 +1035,11 @@ document.addEventListener("DOMContentLoaded", () => {
             description: "Slow-steeped coffee served chilled for a smooth refreshing taste.",
             price: 2700,
             image: "images/Cold-brew.JPEG",
-            sizes: { Small: 2200, Medium: 2700, Large: 3200 }
+            sizes: {
+                Small: 2200,
+                Medium: 2700,
+                Large: 3200
+            }
         },
 
         "iced-mocha": {
@@ -672,7 +1047,11 @@ document.addEventListener("DOMContentLoaded", () => {
             description: "Chilled espresso, creamy milk and rich chocolate served over ice.",
             price: 3200,
             image: "images/Iced-mocha.JPEG",
-            sizes: { Small: 2700, Medium: 3200, Large: 3700 }
+            sizes: {
+                Small: 2700,
+                Medium: 3200,
+                Large: 3700
+            }
         },
 
         "spanish-latte": {
@@ -680,7 +1059,11 @@ document.addEventListener("DOMContentLoaded", () => {
             description: "A creamy espresso drink blended with sweet condensed milk.",
             price: 3300,
             image: "images/Spanish-latte.JPEG",
-            sizes: { Small: 2800, Medium: 3300, Large: 3800 }
+            sizes: {
+                Small: 2800,
+                Medium: 3300,
+                Large: 3800
+            }
         },
 
         "hazelnut-latte": {
@@ -688,7 +1071,11 @@ document.addEventListener("DOMContentLoaded", () => {
             description: "Smooth espresso and milk infused with delicious hazelnut flavour.",
             price: 3300,
             image: "images/Hazelnut-latte.JPEG",
-            sizes: { Small: 2800, Medium: 3300, Large: 3800 }
+            sizes: {
+                Small: 2800,
+                Medium: 3300,
+                Large: 3800
+            }
         }
 
     };
@@ -697,32 +1084,35 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (!drink) {
 
-        drinkName.textContent = "Product not found";
-
-        drinkDescription.textContent =
-            "We couldn't find this product.";
-
-        drinkPrice.textContent = "";
-
-        addToCart.disabled = true;
+        showProductError(
+            "Product not found",
+            "We couldn't find this product."
+        );
 
         return;
+
     }
 
     // ======================================
-    // 16. DISPLAY ORIGINAL DRINK
+    // 19. DISPLAY ORIGINAL DRINK
     // ======================================
+
+    showProductPage();
 
     displayProduct(drink);
 
     // ======================================
-    // 17. ORIGINAL DRINK CUSTOMISATIONS
+    // 20. ORIGINAL DRINK CUSTOMISATIONS
     // ======================================
 
     const customOptions = {
 
         "iced-latte": {
-            titles: ["Choose your size", "Choose your milk", "Choose your ice level"],
+            titles: [
+                "Choose your size",
+                "Choose your milk",
+                "Choose your ice level"
+            ],
             choices: [
                 ["Small", "Medium", "Large"],
                 ["Regular", "Oat", "Almond"],
@@ -731,7 +1121,11 @@ document.addEventListener("DOMContentLoaded", () => {
         },
 
         "cappuccino": {
-            titles: ["Choose your size", "Choose your milk", "Choose your foam"],
+            titles: [
+                "Choose your size",
+                "Choose your milk",
+                "Choose your foam"
+            ],
             choices: [
                 ["Small", "Medium", "Large"],
                 ["Regular", "Oat", "Almond"],
@@ -740,7 +1134,11 @@ document.addEventListener("DOMContentLoaded", () => {
         },
 
         "mocha": {
-            titles: ["Choose your size", "Choose your milk", "Choose your chocolate"],
+            titles: [
+                "Choose your size",
+                "Choose your milk",
+                "Choose your chocolate"
+            ],
             choices: [
                 ["Small", "Medium", "Large"],
                 ["Regular", "Oat", "Almond"],
@@ -749,7 +1147,11 @@ document.addEventListener("DOMContentLoaded", () => {
         },
 
         "vanilla-latte": {
-            titles: ["Choose your size", "Choose your milk", "Choose your vanilla"],
+            titles: [
+                "Choose your size",
+                "Choose your milk",
+                "Choose your vanilla"
+            ],
             choices: [
                 ["Small", "Medium", "Large"],
                 ["Regular", "Oat", "Almond"],
@@ -758,7 +1160,11 @@ document.addEventListener("DOMContentLoaded", () => {
         },
 
         "espresso": {
-            titles: ["Choose your shot", "Choose your strength", "Choose your sweetness"],
+            titles: [
+                "Choose your shot",
+                "Choose your strength",
+                "Choose your sweetness"
+            ],
             choices: [
                 ["Single", "Double", "Triple"],
                 ["Mild", "Regular", "Strong"],
@@ -767,7 +1173,11 @@ document.addEventListener("DOMContentLoaded", () => {
         },
 
         "americano": {
-            titles: ["Choose your size", "Choose your water level", "Choose your extra shot"],
+            titles: [
+                "Choose your size",
+                "Choose your water level",
+                "Choose your extra shot"
+            ],
             choices: [
                 ["Small", "Medium", "Large"],
                 ["Less water", "Regular water", "Extra water"],
@@ -776,7 +1186,11 @@ document.addEventListener("DOMContentLoaded", () => {
         },
 
         "caramel-macchiato": {
-            titles: ["Choose your size", "Choose your milk", "Choose your caramel"],
+            titles: [
+                "Choose your size",
+                "Choose your milk",
+                "Choose your caramel"
+            ],
             choices: [
                 ["Small", "Medium", "Large"],
                 ["Regular", "Oat", "Almond"],
@@ -785,7 +1199,11 @@ document.addEventListener("DOMContentLoaded", () => {
         },
 
         "flat-white": {
-            titles: ["Choose your size", "Choose your milk", "Choose your shot"],
+            titles: [
+                "Choose your size",
+                "Choose your milk",
+                "Choose your shot"
+            ],
             choices: [
                 ["Small", "Medium", "Large"],
                 ["Regular", "Oat", "Almond"],
@@ -794,7 +1212,11 @@ document.addEventListener("DOMContentLoaded", () => {
         },
 
         "cold-brew": {
-            titles: ["Choose your size", "Choose your ice level", "Choose your sweetness"],
+            titles: [
+                "Choose your size",
+                "Choose your ice level",
+                "Choose your sweetness"
+            ],
             choices: [
                 ["Small", "Medium", "Large"],
                 ["Less ice", "Regular ice", "Extra ice"],
@@ -803,7 +1225,11 @@ document.addEventListener("DOMContentLoaded", () => {
         },
 
         "iced-mocha": {
-            titles: ["Choose your size", "Choose your milk", "Choose your ice level"],
+            titles: [
+                "Choose your size",
+                "Choose your milk",
+                "Choose your ice level"
+            ],
             choices: [
                 ["Small", "Medium", "Large"],
                 ["Regular", "Oat", "Almond"],
@@ -812,7 +1238,11 @@ document.addEventListener("DOMContentLoaded", () => {
         },
 
         "spanish-latte": {
-            titles: ["Choose your size", "Choose your milk", "Choose your sweetness"],
+            titles: [
+                "Choose your size",
+                "Choose your milk",
+                "Choose your sweetness"
+            ],
             choices: [
                 ["Small", "Medium", "Large"],
                 ["Regular", "Oat", "Almond"],
@@ -821,7 +1251,11 @@ document.addEventListener("DOMContentLoaded", () => {
         },
 
         "hazelnut-latte": {
-            titles: ["Choose your size", "Choose your milk", "Choose your hazelnut"],
+            titles: [
+                "Choose your size",
+                "Choose your milk",
+                "Choose your hazelnut"
+            ],
             choices: [
                 ["Small", "Medium", "Large"],
                 ["Regular", "Oat", "Almond"],
@@ -832,7 +1266,7 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     // ======================================
-    // 18. ORIGINAL EXTRA PRICES
+    // 21. ORIGINAL EXTRA PRICES
     // ======================================
 
     const extraPrices = {
@@ -853,13 +1287,13 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     // ======================================
-    // 19. ORIGINAL DRINK SELECTION
+    // 22. ORIGINAL DRINK SELECTION
     // ======================================
 
     let selectedValues = ["", "", ""];
 
     // ======================================
-    // 20. ORIGINAL DRINK PRICE CALCULATION
+    // 23. ORIGINAL DRINK PRICE CALCULATION
     // ======================================
 
     function calculateUnitPrice() {
@@ -869,7 +1303,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const firstChoice = selectedValues[0];
 
         if (drink.sizes[firstChoice] !== undefined) {
+
             total = drink.sizes[firstChoice];
+
         }
 
         selectedValues.forEach((option, index) => {
@@ -877,9 +1313,11 @@ document.addEventListener("DOMContentLoaded", () => {
             if (index === 0) return;
 
             total += extraPrices[option] || 0;
+
         });
 
         return total;
+
     }
 
     function updateOriginalDrinkPrice() {
@@ -888,18 +1326,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
         drinkPrice.textContent =
             formatPrice(unitPrice * quantity);
+
     }
 
-    // Connect the quantity controls to the original
-    // drink's price calculation.
-
-    refreshDisplayedPrice = updateOriginalDrinkPrice;
+    refreshDisplayedPrice =
+        updateOriginalDrinkPrice;
 
     // ======================================
-    // 21. CREATE ORIGINAL OPTION BUTTONS
+    // 24. CREATE ORIGINAL OPTION BUTTONS
     // ======================================
 
-    function createButtons(container, options, groupIndex) {
+    function createButtons(
+        container,
+        options,
+        groupIndex
+    ) {
 
         if (!container) return;
 
@@ -907,7 +1348,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
         options.forEach(option => {
 
-            const button = document.createElement("button");
+            const button =
+                document.createElement("button");
 
             button.type = "button";
 
@@ -917,68 +1359,91 @@ document.addEventListener("DOMContentLoaded", () => {
             ) {
 
                 button.textContent =
-                    option + " - " +
+                    option +
+                    " - " +
                     formatPrice(drink.sizes[option]);
 
             } else {
 
-                const extraCharge = extraPrices[option] || 0;
+                const extraCharge =
+                    extraPrices[option] || 0;
 
                 if (extraCharge > 0) {
 
                     button.textContent =
-                        option + " +₦" +
+                        option +
+                        " +₦" +
                         extraCharge.toLocaleString("en-NG");
 
                 } else {
 
                     button.textContent =
                         option + " (Included)";
+
                 }
+
             }
 
-            button.addEventListener("click", () => {
+            button.addEventListener(
+                "click",
+                () => {
 
-                const alreadySelected =
-                    button.classList.contains("selected");
+                    const alreadySelected =
+                        button.classList.contains("selected");
 
-                container.querySelectorAll("button")
-                    .forEach(btn => {
-                        btn.classList.remove("selected");
-                    });
+                    container
+                        .querySelectorAll("button")
+                        .forEach(btn => {
 
-                if (alreadySelected) {
-                    selectedValues[groupIndex] = "";
-                } else {
-                    button.classList.add("selected");
-                    selectedValues[groupIndex] = option;
+                            btn.classList.remove("selected");
+
+                        });
+
+                    if (alreadySelected) {
+
+                        selectedValues[groupIndex] = "";
+
+                    } else {
+
+                        button.classList.add("selected");
+
+                        selectedValues[groupIndex] = option;
+
+                    }
+
+                    refreshDisplayedPrice();
+
                 }
-
-                refreshDisplayedPrice();
-            });
+            );
 
             container.appendChild(button);
+
         });
+
     }
 
     // ======================================
-    // 22. DISPLAY ORIGINAL CUSTOMISATIONS
+    // 25. DISPLAY ORIGINAL CUSTOMISATIONS
     // ======================================
 
-    const selectedOptions = customOptions[selectedDrink];
+    const selectedOptions =
+        customOptions[selectedDrink];
 
     if (selectedOptions) {
 
         if (optionTitle1) {
-            optionTitle1.textContent = selectedOptions.titles[0];
+            optionTitle1.textContent =
+                selectedOptions.titles[0];
         }
 
         if (optionTitle2) {
-            optionTitle2.textContent = selectedOptions.titles[1];
+            optionTitle2.textContent =
+                selectedOptions.titles[1];
         }
 
         if (optionTitle3) {
-            optionTitle3.textContent = selectedOptions.titles[2];
+            optionTitle3.textContent =
+                selectedOptions.titles[2];
         }
 
         createButtons(
@@ -1000,10 +1465,14 @@ document.addEventListener("DOMContentLoaded", () => {
         );
 
         // ======================================
-        // 23. DEFAULT OPTIONS
+        // 26. DEFAULT OPTIONS
         // ======================================
 
-        function selectDefault(container, groupIndex, options) {
+        function selectDefault(
+            container,
+            groupIndex,
+            options
+        ) {
 
             let defaultOption = options.find(option =>
 
@@ -1014,29 +1483,39 @@ document.addEventListener("DOMContentLoaded", () => {
                 option === "No extra shot" ||
                 option === "No sugar" ||
                 option === "Single shot"
+
             );
 
             if (!defaultOption) {
+
                 defaultOption = options[0];
+
             }
 
-            selectedValues[groupIndex] = defaultOption;
+            selectedValues[groupIndex] =
+                defaultOption;
 
             if (!container) return;
 
-            const buttons = container.querySelectorAll("button");
+            const buttons =
+                container.querySelectorAll("button");
 
             buttons.forEach(button => {
 
-                const buttonOption = button.textContent
-                    .replace(/\s+-\s+₦[\d,]+$/, "")
-                    .replace(/\s+\(Included\)$/, "")
-                    .replace(/\s+\+₦[\d,]+$/, "");
+                const buttonOption =
+                    button.textContent
+                        .replace(/\s+-\s+₦[\d,]+$/, "")
+                        .replace(/\s+\(Included\)$/, "")
+                        .replace(/\s+\+₦[\d,]+$/, "");
 
                 if (buttonOption === defaultOption) {
+
                     button.classList.add("selected");
+
                 }
+
             });
+
         }
 
         selectDefault(
@@ -1056,42 +1535,49 @@ document.addEventListener("DOMContentLoaded", () => {
             2,
             selectedOptions.choices[2]
         );
+
     }
 
     // ======================================
-    // 24. INITIAL ORIGINAL DRINK PRICE
+    // 27. INITIAL ORIGINAL DRINK PRICE
     // ======================================
 
     refreshDisplayedPrice();
 
     // ======================================
-    // 25. ADD ORIGINAL DRINK TO CART
+    // 28. ADD ORIGINAL DRINK TO CART
     // ======================================
 
-    addToCart.addEventListener("click", () => {
+    addToCart.addEventListener(
+        "click",
+        () => {
 
-        const unitPrice = calculateUnitPrice();
+            const unitPrice =
+                calculateUnitPrice();
 
-        const cartItem = {
+            const cartItem = {
 
-            id: Date.now(),
+                id: Date.now(),
 
-            drink: drink.name,
+                drink: drink.name,
 
-            name: drink.name,
+                name: drink.name,
 
-            image: drink.image,
+                image: drink.image,
 
-            options: [...selectedValues],
+                options: [...selectedValues],
 
-            quantity,
+                quantity,
 
-            price: unitPrice,
+                price: unitPrice,
 
-            total: unitPrice * quantity
-        };
+                total: unitPrice * quantity
 
-        addCartItem(cartItem);
-    });
+            };
+
+            addCartItem(cartItem);
+
+        }
+    );
 
 });
