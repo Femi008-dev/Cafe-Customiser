@@ -688,3 +688,132 @@ body {
         margin-bottom: 14px;
     }
 }
+
+
+
+/* ==========================================
+   TAKEAWAY & DELIVERY FORM DESIGN
+========================================== */
+
+#takeawaySection,
+#deliverySection {
+    background: #FFFCF7;
+    border: 1px solid #E8D2BD;
+    border-radius: 18px;
+    padding: 24px;
+    margin-top: 18px;
+    width: 100%;
+    box-shadow: 0 5px 18px rgba(73, 49, 38, 0.05);
+}
+
+#takeawaySection h3,
+#deliverySection h3 {
+    color: #493126;
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 22px;
+}
+
+#takeawaySection .checkout-form-group,
+#deliverySection .checkout-form-group {
+    margin-bottom: 19px;
+}
+
+#takeawaySection label,
+#deliverySection label {
+    display: block;
+    color: #493126;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 9px;
+}
+
+#takeawaySection input,
+#deliverySection input,
+#deliverySection textarea {
+    display: block;
+    width: 100%;
+    padding: 15px 16px;
+    border: 1px solid #DCC6B2;
+    border-radius: 11px;
+    background: #FFFFFF;
+    color: #493126;
+    font-family: inherit;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s ease,
+                box-shadow 0.2s ease;
+}
+
+#takeawaySection input:focus,
+#deliverySection input:focus,
+#deliverySection textarea:focus {
+    border-color: #80543B;
+    box-shadow: 0 0 0 3px rgba(128, 84, 59, 0.12);
+}
+
+#deliverySection textarea {
+    min-height: 105px;
+    resize: vertical;
+}
+
+#takeawaySection input::placeholder,
+#deliverySection input::placeholder,
+#deliverySection textarea::placeholder {
+    color: #A99A8D;
+}
+
+/* Additional notes */
+
+.notes-section {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid #E8D2BD;
+}
+
+.notes-section h3 {
+    color: #493126;
+    font-size: 17px;
+    margin-bottom: 12px;
+}
+
+.notes-section textarea {
+    width: 100%;
+    min-height: 95px;
+    padding: 15px;
+    border: 1px solid #DCC6B2;
+    border-radius: 11px;
+    background: #FFFFFF;
+    color: #493126;
+    font-family: inherit;
+    font-size: 14px;
+    resize: vertical;
+    outline: none;
+}
+
+.notes-section textarea:focus {
+    border-color: #80543B;
+    box-shadow: 0 0 0 3px rgba(128, 84, 59, 0.12);
+}
+
+/* Responsive */
+
+@media (max-width: 600px) {
+    #takeawaySection,
+    #deliverySection {
+        padding: 18px;
+        border-radius: 14px;
+    }
+
+    #takeawaySection h3,
+    #deliverySection h3 {
+        font-size: 18px;
+    }
+
+    #takeawaySection input,
+    #deliverySection input,
+    #deliverySection textarea {
+        font-size: 14px;
+        padding: 14px;
+    }
+}
