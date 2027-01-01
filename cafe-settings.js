@@ -4,16 +4,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     "use strict";
 
     // ==========================================
-    // 1. STORAGE AND INITIAL SETTINGS
+    // 1. INITIAL SETUP
     // ==========================================
-
-    const SETTINGS_KEY = "cafeSettingsDraft";
-    const PRODUCTS_KEY = "cafeProductsDraft";
 
     const connection = window.CafeConnection;
 
     if (!connection) {
-        alert("The website connection system could not load. Please check cafe-config.js and cafe-connection.js.");
+        alert(
+            "The website connection system could not load. " +
+            "Please check cafe-config.js and cafe-connection.js."
+        );
         return;
     }
 
@@ -55,57 +55,39 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 2. PERMANENT BROWSER STORAGE
-    // ==========================================
-
-    function readPermanentStorage(key, fallback) {
-        try {
-            const saved = localStorage.getItem(key);
-            return saved === null ? fallback : JSON.parse(saved);
-        } catch (error) {
-            console.error("Storage read failed:", key, error);
-            return fallback;
-        }
-    }
-
-    function savePermanentStorage(key, value) {
-        try {
-            const serialized = JSON.stringify(value);
-
-            localStorage.setItem(key, serialized);
-
-            const saved = localStorage.getItem(key);
-
-            if (saved === null || saved !== serialized) {
-                throw new Error("The browser did not retain the saved information.");
-            }
-
-            JSON.parse(saved);
-            return true;
-
-        } catch (error) {
-            console.error("Permanent storage failed:", key, error);
-
-            throw new Error(
-                "Your browser could not save this information. Check your available storage and browser settings."
-            );
-        }
-    }
-
-    // ==========================================
-    // 3. LOAD SETTINGS AND PRODUCTS
+    // 2. DATA STATE
     // ==========================================
 
     let settings = {};
     let products = [];
 
-    try {
-        await connection.initialize();
+    let uploadedLogo = "";
+    let uploadedHeroImage = "";
+    let uploadedProductImage = "";
+    let editingProductId = null;
 
-        settings = await connection.getSettings() || {};
+    let connectionReadySuccessfully = false;
+
+    // ==========================================
+    // 3. LOAD LOCAL DATA FIRST
+    // ==========================================
+
+    try {
+
+        // Local IndexedDB is read first.
+        // This does not wait for OAuth project checks.
+
+        settings = await connection.getLocalSettings() || {};
+
+        // At this point connection mode has not
+        // been changed by background initialisation.
         products = await connection.getProducts() || [];
 
-        if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
+        if (
+            !settings ||
+            typeof settings !== "object" ||
+            Array.isArray(settings)
+        ) {
             settings = {};
         }
 
@@ -113,44 +95,107 @@ document.addEventListener("DOMContentLoaded", async () => {
             products = [];
         }
 
-        const existingLocalSettings =
-            readPermanentStorage(SETTINGS_KEY, null);
-
-        const existingLocalProducts =
-            readPermanentStorage(PRODUCTS_KEY, null);
-
-        if (
-            Object.keys(settings).length &&
-            existingLocalSettings === null
-        ) {
-            savePermanentStorage(SETTINGS_KEY, settings);
-        }
-
-        if (
-            products.length &&
-            existingLocalProducts === null
-        ) {
-            savePermanentStorage(PRODUCTS_KEY, products);
-        }
-
     } catch (error) {
-        console.error("Could not load saved data:", error);
+
+        console.error("Local data loading failed:", error);
 
         alert(
-            "Your saved settings could not be loaded. " +
-            "Please check your connection and try again."
+            "Your local business data could not be loaded. " +
+            "Please refresh the page and try again."
         );
 
         return;
     }
 
-    let uploadedLogo = settings.businessLogo || "";
-    let uploadedHeroImage = settings.heroImage || "";
-    let uploadedProductImage = "";
-    let editingProductId = null;
+    // ==========================================
+    // 4. START CONNECTION CHECK IN BACKGROUND
+    // ==========================================
+
+    const connectionReady = connection.initialize();
+
+    // Public data is loaded after the connection
+    // mode has been confirmed.
+    //
+    // Save operations wait for this promise so
+    // they cannot accidentally overwrite remote data.
+
+    const publicDataReady = connectionReady.then(async () => {
+
+        connectionReadySuccessfully = true;
+
+        if (connection.isPublicMode()) {
+
+            try {
+
+                const remoteSettings = await connection.getSettings();
+                const remoteProducts = await connection.getProducts();
+
+                settings =
+                    remoteSettings &&
+                    typeof remoteSettings === "object" &&
+                    !Array.isArray(remoteSettings)
+                        ? remoteSettings
+                        : {};
+
+                products = Array.isArray(remoteProducts)
+                    ? remoteProducts
+                    : [];
+
+                // Refresh the visible form with remote data.
+                restoreAllSettings();
+                renderProducts();
+
+            } catch (error) {
+
+                console.error(
+                    "Could not retrieve public business data:",
+                    error
+                );
+
+                throw new Error(
+                    "Your connected Supabase data could not be loaded. " +
+                    "Please refresh the page and try again."
+                );
+            }
+        }
+
+        return true;
+
+    }).catch(error => {
+
+        console.error(
+            "Connection initialisation failed:",
+            error
+        );
+
+        connectionReadySuccessfully = false;
+
+        throw error;
+    });
+
+    async function waitForConnection() {
+
+        try {
+
+            await publicDataReady;
+
+            return connectionReadySuccessfully;
+
+        } catch (error) {
+
+            console.error("Connection is not ready:", error);
+
+            alert(
+                error.message ||
+                "Your storage connection could not be confirmed."
+            );
+
+            return false;
+        }
+    }
 
     // ==========================================
-    // 4. BUSINESS INFORMATION
+    // 5. BUSINESS INFORMATION ELEMENTS
     // ==========================================
 
     const businessName = getElement("businessName");
@@ -172,7 +217,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const saveMessage = getElement("saveMessage");
 
     // ==========================================
-    // 5. PAYMENT SETTINGS
+    // 6. PAYMENT SETTINGS
     // ==========================================
 
     const paymentMethod = getElement("paymentMethod");
@@ -181,13 +226,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     const bankTransferSettings = getElement("bankTransferSettings");
 
     const paystackEmail = getElement("paystackEmail");
-    const paystackConnectionStatus = getElement("paystackConnectionStatus");
+    const paystackConnectionStatus =
+        getElement("paystackConnectionStatus");
+
     const connectPaystackBtn = getElement("connectPaystackBtn");
 
     const bankName = getElement("bankName");
     const accountName = getElement("accountName");
     const accountNumber = getElement("accountNumber");
-    const transferInstructions = getElement("transferInstructions");
+    const transferInstructions =
+        getElement("transferInstructions");
 
     function updatePaymentVisibility() {
 
@@ -255,21 +303,20 @@ document.addEventListener("DOMContentLoaded", async () => {
         );
     }
 
-    restorePaymentSettings();
-
     // ==========================================
-    // 6. REWARDS PROGRAMME
+    // 7. REWARDS PROGRAMME
     // ==========================================
 
     const rewardsEnabled = getElement("rewardsEnabled");
     const rewardsOptions = getElement("rewardsOptions");
 
-    const rewardProgramName = getElement("rewardProgramName");
-    const rewardStampTarget = getElement("rewardStampTarget");
-    const rewardItemName = getElement("rewardItemName");
-    const rewardDisplayName = getElement("rewardDisplayName");
-    const rewardDescription = getElement("rewardDescription");
-    const rewardRules = getElement("rewardRules");
+    function updateRewardsVisibility() {
+
+        if (!rewardsEnabled || !rewardsOptions) return;
+
+        rewardsOptions.hidden =
+            rewardsEnabled.value !== "true";
+    }
 
     function restoreRewardsSettings() {
 
@@ -279,47 +326,83 @@ document.addEventListener("DOMContentLoaded", async () => {
             rewardsEnabled.value = String(enabled);
         }
 
-        setValue("rewardProgramName", settings.rewardProgramName || "Loyalty Rewards");
-        setValue("rewardStampTarget", settings.rewardStampTarget ?? 10);
-        setValue("rewardItemName", settings.rewardItemName || "");
-        setValue("rewardDisplayName", settings.rewardDisplayName || "");
-        setValue("rewardDescription", settings.rewardDescription || "");
-        setValue("rewardRules", settings.rewardRules || "");
+        setValue(
+            "rewardProgramName",
+            settings.rewardProgramName || "Loyalty Rewards"
+        );
+
+        setValue(
+            "rewardStampTarget",
+            settings.rewardStampTarget ?? 10
+        );
+
+        setValue(
+            "rewardItemName",
+            settings.rewardItemName || ""
+        );
+
+        setValue(
+            "rewardDisplayName",
+            settings.rewardDisplayName || ""
+        );
+
+        setValue(
+            "rewardDescription",
+            settings.rewardDescription || ""
+        );
+
+        setValue(
+            "rewardRules",
+            settings.rewardRules || ""
+        );
 
         updateRewardsVisibility();
     }
 
-    function updateRewardsVisibility() {
-        if (!rewardsEnabled || !rewardsOptions) return;
-        rewardsOptions.hidden = rewardsEnabled.value !== "true";
-    }
-
     if (rewardsEnabled) {
-        rewardsEnabled.addEventListener("change", updateRewardsVisibility);
+        rewardsEnabled.addEventListener(
+            "change",
+            updateRewardsVisibility
+        );
     }
 
     // ==========================================
-    // 7. SUPABASE CONNECTION ELEMENTS
+    // 8. SUPABASE CONNECTION ELEMENTS
     // ==========================================
 
-    const supabaseConnectionStatus = getElement("supabaseConnectionStatus");
-    const connectSupabaseBtn = getElement("connectSupabaseBtn");
-    const supabaseProjectSelection = getElement("supabaseProjectSelection");
-    const supabaseProjectSelect = getElement("supabaseProjectSelect");
-    const selectSupabaseProjectBtn = getElement("selectSupabaseProjectBtn");
-    const supabaseOAuthMessage = getElement("supabaseOAuthMessage");
+    const supabaseConnectionStatus =
+        getElement("supabaseConnectionStatus");
+
+    const connectSupabaseBtn =
+        getElement("connectSupabaseBtn");
+
+    const supabaseProjectSelection =
+        getElement("supabaseProjectSelection");
+
+    const supabaseProjectSelect =
+        getElement("supabaseProjectSelect");
+
+    const selectSupabaseProjectBtn =
+        getElement("selectSupabaseProjectBtn");
+
+    const supabaseOAuthMessage =
+        getElement("supabaseOAuthMessage");
 
     let availableSupabaseProjects = [];
     let selectedSupabaseProject = null;
 
     // ==========================================
-    // 8. SUPABASE OAUTH HELPERS
+    // 9. SUPABASE OAUTH HELPERS
     // ==========================================
 
     async function getPlatformClient() {
 
-        if (typeof connection.getPlatformSupabase !== "function") {
-            throw new Error("The platform Supabase connection is unavailable.");
+        if (
+            typeof connection.getPlatformSupabase !== "function"
+        ) {
+            throw new Error(
+                "The platform Supabase connection is unavailable."
+            );
         }
 
         return await connection.getPlatformSupabase();
@@ -329,27 +412,40 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         const platform = await getPlatformClient();
 
-        const { data, error } = await platform.functions.invoke(
-            "supabase-oauth",
-            {
-                body: {
-                    action,
-                    ...extra
+        const { data, error } =
+            await platform.functions.invoke(
+                "supabase-oauth",
+                {
+                    body: {
+                        action,
+                        ...extra
+                    }
                 }
-            }
-        );
+            );
 
         if (error) {
 
-            let message = error.message ||
+            let message =
+                error.message ||
                 "The Supabase connection request failed.";
 
-            if (error.context && typeof error.context.json === "function") {
+            if (
+                error.context &&
+                typeof error.context.json === "function"
+            ) {
                 try {
+
                     const details = await error.context.json();
-                    message = details.error || details.message || message;
-                } catch (readError) {
-                    console.warn("Could not read OAuth error details.");
+
+                    message =
+                        details.error ||
+                        details.message ||
+                        message;
+
+                } catch {
+                    console.warn(
+                        "Could not read OAuth error details."
+                    );
                 }
             }
 
@@ -357,7 +453,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         if (!data) {
-            throw new Error("Supabase returned an empty response.");
+            throw new Error(
+                "Supabase returned an empty response."
+            );
         }
 
         if (data.error || data.success === false) {
@@ -371,18 +469,30 @@ document.addEventListener("DOMContentLoaded", async () => {
         return data;
     }
 
-    function setSupabaseStatus(message, color = "#477A45") {
+    function setSupabaseStatus(
+        message,
+        color = "#477A45"
+    ) {
+
         if (!supabaseConnectionStatus) return;
+
         supabaseConnectionStatus.textContent = message;
         supabaseConnectionStatus.style.color = color;
     }
 
-    function setSupabaseMessage(message, color = "#477A45") {
-        showMessage(supabaseOAuthMessage, message, color);
+    function setSupabaseMessage(
+        message,
+        color = "#477A45"
+    ) {
+        showMessage(
+            supabaseOAuthMessage,
+            message,
+            color
+        );
     }
 
     // ==========================================
-    // 9. CONNECT SUPABASE ACCOUNT
+    // 10. CONNECT SUPABASE ACCOUNT
     // ==========================================
 
     async function connectSupabaseAccount() {
@@ -392,67 +502,94 @@ document.addEventListener("DOMContentLoaded", async () => {
             connectSupabaseBtn.textContent = "Connecting...";
         }
 
-        setSupabaseMessage("Opening Supabase authorization...");
+        setSupabaseMessage(
+            "Opening Supabase authorization..."
+        );
 
         try {
 
             const result = await invokeOAuth("start");
 
             if (!result.authorization_url) {
-                throw new Error("Supabase did not return an authorization URL.");
+                throw new Error(
+                    "Supabase did not return an authorisation URL."
+                );
             }
 
-            window.location.href = result.authorization_url;
+            window.location.href =
+                result.authorization_url;
 
         } catch (error) {
 
-            console.error("Supabase OAuth start failed:", error);
+            console.error(
+                "Supabase OAuth start failed:",
+                error
+            );
 
-            setSupabaseMessage(error.message, "#B13D32");
+            setSupabaseMessage(
+                error.message,
+                "#B13D32"
+            );
 
             if (connectSupabaseBtn) {
                 connectSupabaseBtn.disabled = false;
-                connectSupabaseBtn.textContent = "Connect My Supabase Account";
+                connectSupabaseBtn.textContent =
+                    "Connect My Supabase Account";
             }
         }
     }
 
     if (connectSupabaseBtn) {
-        connectSupabaseBtn.addEventListener("click", connectSupabaseAccount);
+        connectSupabaseBtn.addEventListener(
+            "click",
+            connectSupabaseAccount
+        );
     }
 
     // ==========================================
-    // 10. LOAD SUPABASE PROJECTS
+    // 11. LOAD SUPABASE PROJECTS
     // ==========================================
 
     async function loadSupabaseProjects() {
 
         if (!supabaseProjectSelect) return;
 
-        setSupabaseMessage("Retrieving your Supabase projects...");
+        setSupabaseMessage(
+            "Retrieving your Supabase projects..."
+        );
 
         try {
 
-            const result = await invokeOAuth("list_projects");
+            const result =
+                await invokeOAuth("list_projects");
 
             availableSupabaseProjects =
-                Array.isArray(result.projects) ? result.projects : [];
+                Array.isArray(result.projects)
+                    ? result.projects
+                    : [];
 
-            selectedSupabaseProject = result.selected_project || null;
+            selectedSupabaseProject =
+                result.selected_project || null;
 
             supabaseProjectSelect.innerHTML = "";
 
-            const placeholder = document.createElement("option");
+            const placeholder =
+                document.createElement("option");
+
             placeholder.value = "";
             placeholder.textContent = "Select a project";
 
-            supabaseProjectSelect.appendChild(placeholder);
+            supabaseProjectSelect.appendChild(
+                placeholder
+            );
 
             availableSupabaseProjects.forEach(project => {
 
-                const option = document.createElement("option");
+                const option =
+                    document.createElement("option");
 
                 option.value = project.ref;
+
                 option.textContent =
                     `${project.name || "Unnamed project"} (${project.ref})`;
 
@@ -461,11 +598,15 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             if (selectedSupabaseProject?.ref) {
 
-                supabaseProjectSelect.value = selectedSupabaseProject.ref;
+                supabaseProjectSelect.value =
+                    selectedSupabaseProject.ref;
 
                 setSupabaseStatus(
                     "Connected project: " +
-                    (selectedSupabaseProject.name || selectedSupabaseProject.ref)
+                    (
+                        selectedSupabaseProject.name ||
+                        selectedSupabaseProject.ref
+                    )
                 );
 
             } else {
@@ -483,29 +624,41 @@ document.addEventListener("DOMContentLoaded", async () => {
                 availableSupabaseProjects.length
                     ? "Choose the Supabase project you want Café Customiser to use."
                     : "No projects were found in your Supabase account.",
-                availableSupabaseProjects.length ? "#477A45" : "#B13D32"
+                availableSupabaseProjects.length
+                    ? "#477A45"
+                    : "#B13D32"
             );
 
         } catch (error) {
 
-            console.error("Could not load Supabase projects:", error);
-            setSupabaseMessage(error.message, "#B13D32");
+            console.error(
+                "Could not load Supabase projects:",
+                error
+            );
+
+            setSupabaseMessage(
+                error.message,
+                "#B13D32"
+            );
         }
     }
 
     // ==========================================
-    // 11. SELECT SUPABASE PROJECT
+    // 12. SELECT SUPABASE PROJECT
     // ==========================================
 
     async function selectSupabaseProject() {
 
-        const projectRef = supabaseProjectSelect?.value;
+        const projectRef =
+            supabaseProjectSelect?.value;
 
         if (!projectRef) {
+
             setSupabaseMessage(
-                "Please select a Supabase project first.",
+                "Please select a project first.",
                 "#B13D32"
             );
+
             return;
         }
 
@@ -529,13 +682,26 @@ document.addEventListener("DOMContentLoaded", async () => {
                     project => project.ref === projectRef
                 );
 
-            if (typeof connection.refreshConnectionMode === "function") {
+            if (
+                typeof connection.refreshConnectionMode ===
+                "function"
+            ) {
                 await connection.refreshConnectionMode();
             }
 
+            // Reload the selected project's saved data.
+            settings = await connection.getSettings() || {};
+            products = await connection.getProducts() || [];
+
+            restoreAllSettings();
+            renderProducts();
+
             setSupabaseStatus(
                 "Selected Supabase project: " +
-                (selectedSupabaseProject?.name || projectRef)
+                (
+                    selectedSupabaseProject?.name ||
+                    projectRef
+                )
             );
 
             setSupabaseMessage(
@@ -544,44 +710,68 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         } catch (error) {
 
-            console.error("Supabase project selection failed:", error);
-            setSupabaseMessage(error.message, "#B13D32");
+            console.error(
+                "Supabase project selection failed:",
+                error
+            );
+
+            setSupabaseMessage(
+                error.message,
+                "#B13D32"
+            );
 
         } finally {
 
             if (selectSupabaseProjectBtn) {
                 selectSupabaseProjectBtn.disabled = false;
-                selectSupabaseProjectBtn.textContent = "Use This Project";
+
+                selectSupabaseProjectBtn.textContent =
+                    "Use This Project";
             }
         }
     }
 
     if (selectSupabaseProjectBtn) {
-        selectSupabaseProjectBtn.addEventListener("click", selectSupabaseProject);
+        selectSupabaseProjectBtn.addEventListener(
+            "click",
+            selectSupabaseProject
+        );
     }
 
     // ==========================================
-    // 12. HANDLE OAUTH RETURN
+    // 13. HANDLE OAUTH RETURN
     // ==========================================
 
     async function checkSupabaseOAuthReturn() {
 
-        const params = new URLSearchParams(window.location.search);
+        const params =
+            new URLSearchParams(window.location.search);
 
-        const connected = params.get("supabase_connected");
+        const connected =
+            params.get("supabase_connected");
+
         const error = params.get("error");
 
         if (error) {
+
             setSupabaseMessage(
                 "Supabase authorization failed: " + error,
                 "#B13D32"
             );
+
             return;
         }
 
+        // Only retrieve the project list after
+        // a real OAuth return.
+        //
+        // Normal settings visits do not need this request.
+
         if (connected === "1") {
 
-            setSupabaseMessage("Your Supabase account has been authorized.");
+            setSupabaseMessage(
+                "Your Supabase account has been authorized."
+            );
 
             await loadSupabaseProjects();
 
@@ -589,18 +779,22 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             const cleanUrl =
                 window.location.pathname +
-                (params.toString() ? "?" + params.toString() : "");
+                (
+                    params.toString()
+                        ? "?" + params.toString()
+                        : ""
+                );
 
-            window.history.replaceState({}, "", cleanUrl);
-
-            return;
+            window.history.replaceState(
+                {},
+                "",
+                cleanUrl
+            );
         }
-
-        await loadSupabaseProjects();
     }
 
     // ==========================================
-    // 13. HOMEPAGE CONTENT
+    // 14. HOMEPAGE CONTENT
     // ==========================================
 
     const homepageFields = [
@@ -622,14 +816,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     ];
 
     function restoreHomepageFields() {
-        homepageFields.forEach(id => setValue(id, settings[id]));
+
+        homepageFields.forEach(id => {
+            setValue(id, settings[id]);
+        });
     }
 
     // ==========================================
-    // 14. IMAGE UPLOAD
+    // 15. IMAGE UPLOAD
     // ==========================================
 
-    function handleImageUpload(input, callback, maxSize, errorMessage) {
+    function handleImageUpload(
+        input,
+        callback,
+        maxSize,
+        errorMessage
+    ) {
 
         if (!input) return;
 
@@ -640,23 +842,33 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (!file) return;
 
             if (!file.type.startsWith("image/")) {
+
                 alert("Please choose a valid image.");
+
                 this.value = "";
+
                 return;
             }
 
             if (file.size > maxSize) {
+
                 alert(errorMessage);
+
                 this.value = "";
+
                 return;
             }
 
             const reader = new FileReader();
 
-            reader.onload = event => callback(event.target.result);
+            reader.onload = event => {
+                callback(event.target.result);
+            };
 
             reader.onerror = () => {
-                alert("The image could not be loaded. Please try again.");
+                alert(
+                    "The image could not be loaded. Please try again."
+                );
             };
 
             reader.readAsDataURL(file);
@@ -664,52 +876,28 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 15. HERO IMAGE
+    // 16. HERO IMAGE
     // ==========================================
 
     const heroImage = getElement("heroImage");
-    const heroImagePreview = getElement("heroImagePreview");
+    const heroImagePreview =
+        getElement("heroImagePreview");
 
     function displayHeroImage(image) {
 
         if (!heroImagePreview) return;
 
         if (!image) {
+
             heroImagePreview.src = "";
             heroImagePreview.hidden = true;
+
             return;
         }
 
         heroImagePreview.src = image;
         heroImagePreview.hidden = false;
     }
-
-    displayHeroImage(uploadedHeroImage);
-
-    handleImageUpload(
-        heroImage,
-        image => {
-            uploadedHeroImage = image;
-            displayHeroImage(image);
-        },
-        1.5 * 1024 * 1024,
-        "Your homepage image must be smaller than 1.5MB."
-    );
-
-    // ==========================================
-    // 16. RESTORE BUSINESS INFORMATION
-    // ==========================================
-
-    setValue("businessName", settings.businessName);
-    setValue("businessType", settings.businessType || "Coffee Shop");
-    setValue("tagline", settings.tagline);
-
-    setValue("businessEmail", settings.businessEmail);
-    setValue("businessPhone", settings.businessPhone);
-    setValue("instagramLink", settings.instagramLink);
-    setValue("businessAddress", settings.businessAddress);
-
-    setValue("deliveryFee", settings.deliveryFee ?? "");
 
     // ==========================================
     // 17. BUSINESS LOGO
@@ -739,12 +927,95 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
-    displayLogo(uploadedLogo);
+    // ==========================================
+    // 18. RESTORE BUSINESS INFORMATION
+    // ==========================================
+
+    function restoreBusinessInformation() {
+
+        setValue(
+            "businessName",
+            settings.businessName
+        );
+
+        setValue(
+            "businessType",
+            settings.businessType || "Coffee Shop"
+        );
+
+        setValue(
+            "tagline",
+            settings.tagline
+        );
+
+        setValue(
+            "businessEmail",
+            settings.businessEmail
+        );
+
+        setValue(
+            "businessPhone",
+            settings.businessPhone
+        );
+
+        setValue(
+            "instagramLink",
+            settings.instagramLink
+        );
+
+        setValue(
+            "businessAddress",
+            settings.businessAddress
+        );
+
+        setValue(
+            "deliveryFee",
+            settings.deliveryFee ?? ""
+        );
+
+        uploadedLogo =
+            settings.businessLogo || "";
+
+        uploadedHeroImage =
+            settings.heroImage || "";
+
+        displayLogo(uploadedLogo);
+        displayHeroImage(uploadedHeroImage);
+    }
+
+    // ==========================================
+    // 19. RESTORE ALL SETTINGS
+    // ==========================================
+
+    function restoreAllSettings() {
+
+        restoreBusinessInformation();
+        restorePaymentSettings();
+        restoreRewardsSettings();
+        restoreHomepageFields();
+    }
+
+    // Initial display from local data.
+    restoreAllSettings();
+
+    handleImageUpload(
+        heroImage,
+        image => {
+
+            uploadedHeroImage = image;
+
+            displayHeroImage(image);
+        },
+        1.5 * 1024 * 1024,
+        "Your homepage image must be smaller than 1.5MB."
+    );
 
     handleImageUpload(
         businessLogo,
         image => {
+
             uploadedLogo = image;
+
             displayLogo(image);
         },
         1.5 * 1024 * 1024,
@@ -752,217 +1023,337 @@ document.addEventListener("DOMContentLoaded", async () => {
     );
 
     // ==========================================
-    // 18. SAVE MAIN WEBSITE SETTINGS
+    // 20. SAVE MAIN WEBSITE SETTINGS
     // ==========================================
 
     if (saveSettingsBtn) {
 
-        saveSettingsBtn.addEventListener("click", async () => {
+        saveSettingsBtn.addEventListener(
+            "click",
+            async () => {
 
-            if (!getValue("businessName")) {
-                alert("Please enter your business name.");
-                businessName?.focus();
-                return;
-            }
+                if (!getValue("businessName")) {
 
-            const feeValue = getValue("deliveryFee");
-            const feeAmount = feeValue === "" ? 0 : Number(feeValue);
+                    alert("Please enter your business name.");
 
-            if (!Number.isFinite(feeAmount) || feeAmount < 0) {
-                alert("Please enter a valid delivery fee.");
-                deliveryFee?.focus();
-                return;
-            }
+                    businessName?.focus();
 
-            const selectedPaymentMethod =
-                paymentMethod?.value || "none";
-
-            if (
-                !["none", "paystack", "bank_transfer", "both"]
-                    .includes(selectedPaymentMethod)
-            ) {
-                alert("Please select a valid payment method.");
-                paymentMethod?.focus();
-                return;
-            }
-
-            const usesBankTransfer =
-                selectedPaymentMethod === "bank_transfer" ||
-                selectedPaymentMethod === "both";
-
-            if (usesBankTransfer) {
-
-                if (!getValue("bankName")) {
-                    alert("Please enter your bank name.");
-                    bankName?.focus();
                     return;
                 }
 
-                if (!getValue("accountName")) {
-                    alert("Please enter your account name.");
-                    accountName?.focus();
-                    return;
-                }
+                const feeValue = getValue("deliveryFee");
 
-                const accountNumberValue = getValue("accountNumber");
-
-                if (!/^\d{10}$/.test(accountNumberValue)) {
-                    alert("Please enter a valid 10-digit bank account number.");
-                    accountNumber?.focus();
-                    return;
-                }
-            }
-
-            const newSettings = {
-                ...settings,
-
-                businessName: getValue("businessName"),
-                businessType: getValue("businessType") || "Other",
-                tagline: getValue("tagline"),
-
-                businessLogo: uploadedLogo,
-
-                businessEmail: getValue("businessEmail"),
-                businessPhone: getValue("businessPhone"),
-                instagramLink: getValue("instagramLink"),
-                businessAddress: getValue("businessAddress"),
-
-                deliveryFee: feeAmount,
-                heroImage: uploadedHeroImage,
-
-                paymentMethod: selectedPaymentMethod,
-
-                paystackEmail: getValue("paystackEmail"),
-
-                bankName: getValue("bankName"),
-                accountName: getValue("accountName"),
-                accountNumber: getValue("accountNumber"),
-
-                transferInstructions:
-                    getValue("transferInstructions"),
-
-                rewardsEnabled: rewardsEnabled?.value === "true",
-
-                rewardProgramName:
-                    getValue("rewardProgramName") || "Loyalty Rewards",
-
-                rewardStampTarget:
-                    Number(getValue("rewardStampTarget")) || 10,
-
-                rewardItemName: getValue("rewardItemName"),
-                rewardDisplayName: getValue("rewardDisplayName"),
-                rewardDescription: getValue("rewardDescription"),
-                rewardRules: getValue("rewardRules")
-            };
-
-            homepageFields.forEach(id => {
-                newSettings[id] = getValue(id);
-            });
-
-            if (newSettings.rewardsEnabled) {
-
-                const targetValue = getValue("rewardStampTarget");
+                const feeAmount =
+                    feeValue === ""
+                        ? 0
+                        : Number(feeValue);
 
                 if (
-                    targetValue === "" ||
-                    !Number.isInteger(Number(targetValue)) ||
-                    Number(targetValue) < 1 ||
-                    Number(targetValue) > 100
+                    !Number.isFinite(feeAmount) ||
+                    feeAmount < 0
                 ) {
-                    alert("Please enter a stamp target between 1 and 100.");
-                    rewardStampTarget?.focus();
+
+                    alert("Please enter a valid delivery fee.");
+
+                    deliveryFee?.focus();
+
                     return;
                 }
 
-                if (!newSettings.rewardItemName) {
-                    alert("Please enter the reward customers will receive.");
-                    rewardItemName?.focus();
+                const selectedPaymentMethod =
+                    paymentMethod?.value || "none";
+
+                if (
+                    ![
+                        "none",
+                        "paystack",
+                        "bank_transfer",
+                        "both"
+                    ].includes(selectedPaymentMethod)
+                ) {
+
+                    alert("Please select a valid payment method.");
+
+                    paymentMethod?.focus();
+
                     return;
                 }
 
-                if (!newSettings.rewardDisplayName) {
-                    alert("Please enter a name to display for the reward.");
-                    rewardDisplayName?.focus();
-                    return;
+                const usesBankTransfer =
+                    selectedPaymentMethod === "bank_transfer" ||
+                    selectedPaymentMethod === "both";
+
+                if (usesBankTransfer) {
+
+                    if (!getValue("bankName")) {
+
+                        alert("Please enter your bank name.");
+
+                        bankName?.focus();
+
+                        return;
+                    }
+
+                    if (!getValue("accountName")) {
+
+                        alert("Please enter your account name.");
+
+                        accountName?.focus();
+
+                        return;
+                    }
+
+                    const accountNumberValue =
+                        getValue("accountNumber");
+
+                    if (!/^\d{10}$/.test(accountNumberValue)) {
+
+                        alert(
+                            "Please enter a valid 10-digit bank account number."
+                        );
+
+                        accountNumber?.focus();
+
+                        return;
+                    }
+                }
+
+                const newSettings = {
+
+                    ...settings,
+
+                    businessName:
+                        getValue("businessName"),
+
+                    businessType:
+                        getValue("businessType") || "Other",
+
+                    tagline:
+                        getValue("tagline"),
+
+                    businessLogo:
+                        uploadedLogo,
+
+                    businessEmail:
+                        getValue("businessEmail"),
+
+                    businessPhone:
+                        getValue("businessPhone"),
+
+                    instagramLink:
+                        getValue("instagramLink"),
+
+                    businessAddress:
+                        getValue("businessAddress"),
+
+                    deliveryFee:
+                        feeAmount,
+
+                    heroImage:
+                        uploadedHeroImage,
+
+                    paymentMethod:
+                        selectedPaymentMethod,
+
+                    paystackEmail:
+                        getValue("paystackEmail"),
+
+                    bankName:
+                        getValue("bankName"),
+
+                    accountName:
+                        getValue("accountName"),
+
+                    accountNumber:
+                        getValue("accountNumber"),
+
+                    transferInstructions:
+                        getValue("transferInstructions"),
+
+                    rewardsEnabled:
+                        rewardsEnabled?.value === "true",
+
+                    rewardProgramName:
+                        getValue("rewardProgramName") ||
+                        "Loyalty Rewards",
+
+                    rewardStampTarget:
+                        Number(
+                            getValue("rewardStampTarget")
+                        ) || 10,
+
+                    rewardItemName:
+                        getValue("rewardItemName"),
+
+                    rewardDisplayName:
+                        getValue("rewardDisplayName"),
+
+                    rewardDescription:
+                        getValue("rewardDescription"),
+
+                    rewardRules:
+                        getValue("rewardRules")
+                };
+
+                homepageFields.forEach(id => {
+                    newSettings[id] = getValue(id);
+                });
+
+                if (newSettings.rewardsEnabled) {
+
+                    const targetValue =
+                        getValue("rewardStampTarget");
+
+                    if (
+                        targetValue === "" ||
+                        !Number.isInteger(Number(targetValue)) ||
+                        Number(targetValue) < 1 ||
+                        Number(targetValue) > 100
+                    ) {
+
+                        alert(
+                            "Please enter a stamp target between 1 and 100."
+                        );
+
+                        rewardStampTarget?.focus();
+
+                        return;
+                    }
+
+                    if (!newSettings.rewardItemName) {
+
+                        alert(
+                            "Please enter the reward customers will receive."
+                        );
+
+                        rewardItemName?.focus();
+
+                        return;
+                    }
+
+                    if (!newSettings.rewardDisplayName) {
+
+                        alert(
+                            "Please enter a name to display for the reward."
+                        );
+
+                        rewardDisplayName?.focus();
+
+                        return;
+                    }
+                }
+
+                const originalText =
+                    saveSettingsBtn.textContent;
+
+                saveSettingsBtn.disabled = true;
+                saveSettingsBtn.textContent = "Saving...";
+
+                try {
+
+                    if (!(await waitForConnection())) {
+                        return;
+                    }
+
+                    const savedSettings =
+                        await connection.saveSettings(
+                            newSettings
+                        );
+
+                    // CafeConnection handles IndexedDB
+                    // and Public Mode persistence.
+                    // No duplicate localStorage write.
+
+                    settings = savedSettings;
+
+                    showMessage(
+                        saveMessage,
+                        "Settings saved successfully!",
+                        "#477A45"
+                    );
+
+                    setTimeout(() => {
+                        window.location.href = "home.html";
+                    }, 700);
+
+                } catch (error) {
+
+                    console.error(
+                        "Settings save failed:",
+                        error
+                    );
+
+                    alert(
+                        "Your settings could not be saved. " +
+                        error.message
+                    );
+
+                } finally {
+
+                    saveSettingsBtn.disabled = false;
+
+                    saveSettingsBtn.textContent =
+                        originalText;
                 }
             }
-
-            const originalText = saveSettingsBtn.textContent;
-
-            saveSettingsBtn.disabled = true;
-            saveSettingsBtn.textContent = "Saving...";
-
-            try {
-
-                // Save settings and receive the permanent Business ID.
-                const savedSettings =
-                    await connection.saveSettings(newSettings);
-
-                // Save the returned settings, including businessId.
-                savePermanentStorage(SETTINGS_KEY, savedSettings);
-
-                // Update the current settings in memory.
-                settings = savedSettings;
-
-                showMessage(
-                    saveMessage,
-                    "Settings saved successfully!",
-                    "#477A45"
-                );
-
-                setTimeout(() => {
-                    window.location.href = "home.html";
-                }, 700);
-
-            } catch (error) {
-
-                console.error("Settings save failed:", error);
-
-                alert(
-                    "Your settings could not be saved. " +
-                    error.message
-                );
-
-                saveSettingsBtn.disabled = false;
-                saveSettingsBtn.textContent = originalText;
-            }
-        });
+        );
     }
 
     // ==========================================
-    // 19. PRODUCT MANAGER ELEMENTS
+    // 21. PRODUCT MANAGER ELEMENTS
     // ==========================================
 
     const addProductBtn = getElement("addProductBtn");
+
     const productForm = getElement("productForm");
-    const productFormTitle = getElement("productFormTitle");
+
+    const productFormTitle =
+        getElement("productFormTitle");
+
     const productList = getElement("productList");
 
     const productName = getElement("productName");
-    const productDescription = getElement("productDescription");
+
+    const productDescription =
+        getElement("productDescription");
 
     const pricingType = getElement("pricingType");
+
     const fixedPrice = getElement("fixedPrice");
 
-    const fixedPriceSection = getElement("fixedPriceSection");
-    const sizePriceSection = getElement("sizePriceSection");
+    const fixedPriceSection =
+        getElement("fixedPriceSection");
+
+    const sizePriceSection =
+        getElement("sizePriceSection");
 
     const smallPrice = getElement("smallPrice");
     const mediumPrice = getElement("mediumPrice");
     const largePrice = getElement("largePrice");
 
-    const productCategory = getElement("productCategory");
-    const productImage = getElement("productImage");
-    const productImagePreview = getElement("productImagePreview");
+    const productCategory =
+        getElement("productCategory");
 
-    const saveProductBtn = getElement("saveProductBtn");
-    const cancelProductBtn = getElement("cancelProductBtn");
+    const productImage =
+        getElement("productImage");
 
-    const customisationGroupsContainer = getElement("customisationGroups");
-    const addGroupButton = getElement("addCustomisationGroupBtn");
+    const productImagePreview =
+        getElement("productImagePreview");
+
+    const saveProductBtn =
+        getElement("saveProductBtn");
+
+    const cancelProductBtn =
+        getElement("cancelProductBtn");
+
+    const customisationGroupsContainer =
+        getElement("customisationGroups");
+
+    const addGroupButton =
+        getElement("addCustomisationGroupBtn");
 
     // ==========================================
-    // 20. PRICING DISPLAY
+    // 22. PRICING DISPLAY
     // ==========================================
 
     function updatePricingDisplay() {
@@ -970,25 +1361,31 @@ document.addEventListener("DOMContentLoaded", async () => {
         const type = pricingType?.value || "fixed";
 
         if (fixedPriceSection) {
-            fixedPriceSection.hidden = type !== "fixed";
+            fixedPriceSection.hidden =
+                type !== "fixed";
         }
 
         if (sizePriceSection) {
-            sizePriceSection.hidden = type !== "sizes";
+            sizePriceSection.hidden =
+                type !== "sizes";
         }
     }
 
     if (pricingType) {
-        pricingType.addEventListener("change", updatePricingDisplay);
+        pricingType.addEventListener(
+            "change",
+            updatePricingDisplay
+        );
     }
 
     updatePricingDisplay();
 
     // ==========================================
-    // 21. CUSTOMISATION STYLES
+    // 23. CUSTOMISATION STYLES
     // ==========================================
 
-    const customisationStyles = document.createElement("style");
+    const customisationStyles =
+        document.createElement("style");
 
     customisationStyles.textContent = `
 
@@ -1124,6 +1521,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         @media(max-width: 420px) {
+
             .customisation-builder {
                 padding: 14px;
             }
@@ -1144,55 +1542,101 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.head.appendChild(customisationStyles);
 
     // ==========================================
-    // 22. CREATE CUSTOMISATION OPTION
+    // 24. CREATE CUSTOMISATION OPTION
     // ==========================================
 
     function createCustomisationOption(option = {}) {
 
-        const wrapper = document.createElement("div");
-        wrapper.className = "customisation-option-wrapper";
+        const wrapper =
+            document.createElement("div");
 
-        const row = document.createElement("div");
+        wrapper.className =
+            "customisation-option-wrapper";
+
+        const row =
+            document.createElement("div");
+
         row.className = "customisation-option";
 
-        const nameInput = document.createElement("input");
-        nameInput.type = "text";
-        nameInput.className = "customisation-option-name";
-        nameInput.placeholder = "e.g. Chocolate frosting";
-        nameInput.value = option.name || "";
-        nameInput.setAttribute("aria-label", "Option name");
+        const nameInput =
+            document.createElement("input");
 
-        const priceInput = document.createElement("input");
+        nameInput.type = "text";
+
+        nameInput.className =
+            "customisation-option-name";
+
+        nameInput.placeholder =
+            "e.g. Chocolate frosting";
+
+        nameInput.value = option.name || "";
+
+        nameInput.setAttribute(
+            "aria-label",
+            "Option name"
+        );
+
+        const priceInput =
+            document.createElement("input");
+
         priceInput.type = "number";
         priceInput.min = "0";
         priceInput.step = "1";
-        priceInput.placeholder = "Extra price";
-        priceInput.value = option.isFree ? "0" : (option.price ?? "");
-        priceInput.setAttribute("aria-label", "Option price");
+
+        priceInput.placeholder =
+            "Extra price";
+
+        priceInput.value =
+            option.isFree
+                ? "0"
+                : (option.price ?? "");
+
+        priceInput.setAttribute(
+            "aria-label",
+            "Option price"
+        );
 
         row.appendChild(nameInput);
         row.appendChild(priceInput);
 
-        const footer = document.createElement("div");
-        footer.className = "customisation-option-footer";
+        const footer =
+            document.createElement("div");
 
-        const freeLabel = document.createElement("label");
-        freeLabel.className = "customisation-free";
+        footer.className =
+            "customisation-option-footer";
 
-        const freeCheckbox = document.createElement("input");
+        const freeLabel =
+            document.createElement("label");
+
+        freeLabel.className =
+            "customisation-free";
+
+        const freeCheckbox =
+            document.createElement("input");
+
         freeCheckbox.type = "checkbox";
-        freeCheckbox.checked = Boolean(option.isFree);
 
-        const freeText = document.createElement("span");
+        freeCheckbox.checked =
+            Boolean(option.isFree);
+
+        const freeText =
+            document.createElement("span");
+
         freeText.textContent = "Free option";
 
         freeLabel.appendChild(freeCheckbox);
         freeLabel.appendChild(freeText);
 
-        const removeButton = document.createElement("button");
+        const removeButton =
+            document.createElement("button");
+
         removeButton.type = "button";
-        removeButton.className = "customisation-remove";
-        removeButton.textContent = "Remove option";
+
+        removeButton.className =
+            "customisation-remove";
+
+        removeButton.textContent =
+            "Remove option";
 
         footer.appendChild(freeLabel);
         footer.appendChild(removeButton);
@@ -1200,65 +1644,108 @@ document.addEventListener("DOMContentLoaded", async () => {
         wrapper.appendChild(row);
         wrapper.appendChild(footer);
 
-        freeCheckbox.addEventListener("change", () => {
+        freeCheckbox.addEventListener(
+            "change",
+            () => {
 
-            if (freeCheckbox.checked) {
-                priceInput.value = "0";
-                priceInput.disabled = true;
-            } else {
-                priceInput.disabled = false;
-                priceInput.value = "";
+                if (freeCheckbox.checked) {
+
+                    priceInput.value = "0";
+                    priceInput.disabled = true;
+
+                } else {
+
+                    priceInput.disabled = false;
+                    priceInput.value = "";
+                }
             }
-        });
+        );
 
         if (freeCheckbox.checked) {
             priceInput.disabled = true;
         }
 
-        removeButton.addEventListener("click", () => {
-            wrapper.remove();
-        });
+        removeButton.addEventListener(
+            "click",
+            () => wrapper.remove()
+        );
 
         return wrapper;
     }
 
     // ==========================================
-    // 23. CREATE CUSTOMISATION GROUP
+    // 25. CREATE CUSTOMISATION GROUP
     // ==========================================
 
     function createCustomisationGroup(group = {}) {
 
-        const card = document.createElement("div");
-        card.className = "customisation-group";
+        const card =
+            document.createElement("div");
 
-        const header = document.createElement("div");
-        header.className = "customisation-group-header";
+        card.className =
+            "customisation-group";
 
-        const heading = document.createElement("strong");
-        heading.textContent = "Customisation Group";
+        const header =
+            document.createElement("div");
 
-        const removeGroup = document.createElement("button");
+        header.className =
+            "customisation-group-header";
+
+        const heading =
+            document.createElement("strong");
+
+        heading.textContent =
+            "Customisation Group";
+
+        const removeGroup =
+            document.createElement("button");
+
         removeGroup.type = "button";
-        removeGroup.className = "customisation-remove";
-        removeGroup.textContent = "Remove group";
+
+        removeGroup.className =
+            "customisation-remove";
+
+        removeGroup.textContent =
+            "Remove group";
 
         header.appendChild(heading);
         header.appendChild(removeGroup);
 
-        const titleInput = document.createElement("input");
+        const titleInput =
+            document.createElement("input");
+
         titleInput.type = "text";
-        titleInput.className = "customisation-group-title";
-        titleInput.placeholder = "e.g. Choose your toppings";
-        titleInput.value = group.title || "";
-        titleInput.setAttribute("aria-label", "Customisation group name");
 
-        const optionsContainer = document.createElement("div");
-        optionsContainer.className = "customisation-options-list";
+        titleInput.className =
+            "customisation-group-title";
 
-        const addOptionButton = document.createElement("button");
+        titleInput.placeholder =
+            "e.g. Choose your toppings";
+
+        titleInput.value =
+            group.title || "";
+
+        titleInput.setAttribute(
+            "aria-label",
+            "Customisation group name"
+        );
+
+        const optionsContainer =
+            document.createElement("div");
+
+        optionsContainer.className =
+            "customisation-options-list";
+
+        const addOptionButton =
+            document.createElement("button");
+
         addOptionButton.type = "button";
-        addOptionButton.className = "customisation-add-option";
-        addOptionButton.textContent = "+ Add Option";
+
+        addOptionButton.className =
+            "customisation-add-option";
+
+        addOptionButton.textContent =
+            "+ Add Option";
 
         card.appendChild(header);
         card.appendChild(titleInput);
@@ -1266,49 +1753,75 @@ document.addEventListener("DOMContentLoaded", async () => {
         card.appendChild(addOptionButton);
 
         const existingOptions =
-            Array.isArray(group.options) ? group.options : [];
+            Array.isArray(group.options)
+                ? group.options
+                : [];
 
         if (existingOptions.length) {
+
             existingOptions.forEach(option => {
-                optionsContainer.appendChild(createCustomisationOption(option));
+
+                optionsContainer.appendChild(
+                    createCustomisationOption(option)
+                );
             });
+
         } else {
-            optionsContainer.appendChild(createCustomisationOption());
+
+            optionsContainer.appendChild(
+                createCustomisationOption()
+            );
         }
 
-        addOptionButton.addEventListener("click", () => {
-            optionsContainer.appendChild(createCustomisationOption());
-        });
+        addOptionButton.addEventListener(
+            "click",
+            () => {
 
-        removeGroup.addEventListener("click", () => {
-            card.remove();
-        });
+                optionsContainer.appendChild(
+                    createCustomisationOption()
+                );
+            }
+        );
+
+        removeGroup.addEventListener(
+            "click",
+            () => card.remove()
+        );
 
         return card;
     }
 
     // ==========================================
-    // 24. ADD CUSTOMISATION GROUP
+    // 26. ADD CUSTOMISATION GROUP
     // ==========================================
 
-    if (addGroupButton && customisationGroupsContainer) {
+    if (
+        addGroupButton &&
+        customisationGroupsContainer
+    ) {
 
-        addGroupButton.addEventListener("click", () => {
-            customisationGroupsContainer.appendChild(
-                createCustomisationGroup()
-            );
-        });
+        addGroupButton.addEventListener(
+            "click",
+            () => {
+
+                customisationGroupsContainer.appendChild(
+                    createCustomisationGroup()
+                );
+            }
+        );
     }
 
     // ==========================================
-    // 25. READ CUSTOMISATION GROUPS
+    // 27. READ CUSTOMISATION GROUPS
     // ==========================================
 
     function getCustomisationGroups() {
 
         const groups = [];
 
-        if (!customisationGroupsContainer) return groups;
+        if (!customisationGroupsContainer) {
+            return groups;
+        }
 
         const groupCards =
             customisationGroupsContainer.querySelectorAll(
@@ -1318,40 +1831,66 @@ document.addEventListener("DOMContentLoaded", async () => {
         for (const card of groupCards) {
 
             const titleInput =
-                card.querySelector(".customisation-group-title");
+                card.querySelector(
+                    ".customisation-group-title"
+                );
 
-            const title = titleInput.value.trim();
+            const title =
+                titleInput.value.trim();
 
             const optionWrappers =
-                card.querySelectorAll(".customisation-option-wrapper");
+                card.querySelectorAll(
+                    ".customisation-option-wrapper"
+                );
 
             const options = [];
 
             for (const wrapper of optionWrappers) {
 
                 const nameInput =
-                    wrapper.querySelector(".customisation-option-name");
+                    wrapper.querySelector(
+                        ".customisation-option-name"
+                    );
 
                 const priceInput =
-                    wrapper.querySelector('input[type="number"]');
+                    wrapper.querySelector(
+                        'input[type="number"]'
+                    );
 
                 const freeCheckbox =
-                    wrapper.querySelector('input[type="checkbox"]');
+                    wrapper.querySelector(
+                        'input[type="checkbox"]'
+                    );
 
-                const name = nameInput.value.trim();
-                const isFree = freeCheckbox.checked;
+                const name =
+                    nameInput.value.trim();
 
-                if (!name && priceInput.value === "" && !isFree) {
+                const isFree =
+                    freeCheckbox.checked;
+
+                if (
+                    !name &&
+                    priceInput.value === "" &&
+                    !isFree
+                ) {
                     continue;
                 }
 
                 if (!name) {
-                    alert("Please enter a name for each customisation option.");
+
+                    alert(
+                        "Please enter a name for each customisation option."
+                    );
+
                     nameInput.focus();
+
                     return null;
                 }
 
-                const price = isFree ? 0 : Number(priceInput.value);
+                const price =
+                    isFree
+                        ? 0
+                        : Number(priceInput.value);
 
                 if (
                     !isFree &&
@@ -1361,8 +1900,13 @@ document.addEventListener("DOMContentLoaded", async () => {
                         price < 0
                     )
                 ) {
-                    alert("Please enter a valid option price or mark it as free.");
+
+                    alert(
+                        "Please enter a valid option price or mark it as free."
+                    );
+
                     priceInput.focus();
+
                     return null;
                 }
 
@@ -1374,16 +1918,28 @@ document.addEventListener("DOMContentLoaded", async () => {
                 });
             }
 
-            if (!title && options.length === 0) continue;
+            if (!title && options.length === 0) {
+                continue;
+            }
 
             if (!title) {
-                alert("Please give your customisation group a name.");
+
+                alert(
+                    "Please give your customisation group a name."
+                );
+
                 titleInput.focus();
+
                 return null;
             }
 
             if (!options.length) {
-                alert("Please add at least one option to " + title + ".");
+
+                alert(
+                    "Please add at least one option to " +
+                    title + "."
+                );
+
                 return null;
             }
 
@@ -1398,7 +1954,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 26. PRODUCT IMAGE UPLOAD
+    // 28. PRODUCT IMAGE UPLOAD
     // ==========================================
 
     handleImageUpload(
@@ -1408,7 +1964,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             uploadedProductImage = image;
 
             if (productImagePreview) {
+
                 productImagePreview.src = image;
+
                 productImagePreview.hidden = false;
             }
         },
@@ -1417,7 +1975,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     );
 
     // ==========================================
-    // 27. RESET PRODUCT FORM
+    // 29. RESET PRODUCT FORM
     // ==========================================
 
     function resetProductForm() {
@@ -1433,12 +1991,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         setValue("pricingType", "fixed");
         setValue("productCategory", "");
 
-        if (productImage) productImage.value = "";
+        if (productImage) {
+            productImage.value = "";
+        }
 
         uploadedProductImage = "";
 
         if (productImagePreview) {
+
             productImagePreview.src = "";
+
             productImagePreview.hidden = true;
         }
 
@@ -1449,55 +2011,67 @@ document.addEventListener("DOMContentLoaded", async () => {
         editingProductId = null;
 
         if (productFormTitle) {
-            productFormTitle.textContent = "Add New Product";
+            productFormTitle.textContent =
+                "Add New Product";
         }
 
         if (saveProductBtn) {
-            saveProductBtn.textContent = "Save Product";
+            saveProductBtn.textContent =
+                "Save Product";
         }
 
         updatePricingDisplay();
     }
 
     // ==========================================
-    // 28. OPEN PRODUCT FORM
+    // 30. OPEN PRODUCT FORM
     // ==========================================
 
     if (addProductBtn && productForm) {
 
-        addProductBtn.addEventListener("click", () => {
+        addProductBtn.addEventListener(
+            "click",
+            () => {
 
-            resetProductForm();
-            productForm.hidden = false;
+                resetProductForm();
 
-            productForm.scrollIntoView({
-                behavior: "smooth",
-                block: "start"
-            });
+                productForm.hidden = false;
 
-            productName?.focus();
-        });
+                productForm.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start"
+                });
+
+                productName?.focus();
+            }
+        );
     }
 
     // ==========================================
-    // 29. CLOSE PRODUCT FORM
+    // 31. CLOSE PRODUCT FORM
     // ==========================================
 
     if (cancelProductBtn && productForm) {
 
-        cancelProductBtn.addEventListener("click", () => {
-            resetProductForm();
-            productForm.hidden = true;
-        });
+        cancelProductBtn.addEventListener(
+            "click",
+            () => {
+
+                resetProductForm();
+
+                productForm.hidden = true;
+            }
+        );
     }
 
     // ==========================================
-    // 30. PRODUCT PRICE DISPLAY
+    // 32. PRODUCT PRICE DISPLAY
     // ==========================================
 
     function getProductPriceDescription(product) {
 
-        const type = product.pricingType ||
+        const type =
+            product.pricingType ||
             (product.price ? "fixed" : "sizes");
 
         if (type === "fixed") {
@@ -1516,7 +2090,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             Number(price) > 0
         );
 
-        if (!availablePrices.length) return "No price set";
+        if (!availablePrices.length) {
+            return "No price set";
+        }
 
         if (availablePrices.length === 1) {
             return formatMoney(availablePrices[0]);
@@ -1530,7 +2106,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 31. RENDER PRODUCTS
+    // 33. RENDER PRODUCTS
     // ==========================================
 
     function renderProducts() {
@@ -1541,65 +2117,99 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (!products.length) {
 
-            const emptyMessage = document.createElement("p");
+            const emptyMessage =
+                document.createElement("p");
 
-            emptyMessage.id = "emptyProductsMessage";
+            emptyMessage.id =
+                "emptyProductsMessage";
+
             emptyMessage.textContent =
                 "You haven't added any products yet.";
 
             productList.appendChild(emptyMessage);
+
             return;
         }
 
         products.forEach(product => {
 
-            const card = document.createElement("div");
+            const card =
+                document.createElement("div");
+
             card.className = "product-item";
 
-            const image = document.createElement("img");
+            const image =
+                document.createElement("img");
+
             image.src = product.image || "";
-            image.alt = product.name || "Product image";
 
-            const details = document.createElement("div");
-            details.className = "product-item-details";
+            image.alt =
+                product.name || "Product image";
 
-            const name = document.createElement("h4");
-            name.textContent = product.name || "Untitled product";
+            const details =
+                document.createElement("div");
 
-            const price = document.createElement("p");
-            price.className = "product-item-price";
-            price.textContent = getProductPriceDescription(product);
+            details.className =
+                "product-item-details";
 
-            const category = document.createElement("p");
-            category.textContent = product.category || "";
+            const name =
+                document.createElement("h4");
 
-            const groups = Array.isArray(product.customisations)
-                ? product.customisations
-                : [];
+            name.textContent =
+                product.name || "Untitled product";
 
-            const customisationInfo = document.createElement("p");
+            const price =
+                document.createElement("p");
+
+            price.className =
+                "product-item-price";
+
+            price.textContent =
+                getProductPriceDescription(product);
+
+            const category =
+                document.createElement("p");
+
+            category.textContent =
+                product.category || "";
+
+            const groups =
+                Array.isArray(product.customisations)
+                    ? product.customisations
+                    : [];
+
+            const customisationInfo =
+                document.createElement("p");
 
             customisationInfo.textContent =
                 groups.length +
-                (groups.length === 1
-                    ? " customisation group"
-                    : " customisation groups");
+                (
+                    groups.length === 1
+                        ? " customisation group"
+                        : " customisation groups"
+                );
 
-            const editButton = document.createElement("button");
+            const editButton =
+                document.createElement("button");
+
             editButton.type = "button";
             editButton.textContent = "Edit";
 
-            const deleteButton = document.createElement("button");
+            const deleteButton =
+                document.createElement("button");
+
             deleteButton.type = "button";
             deleteButton.textContent = "Delete";
 
-            editButton.addEventListener("click", () => {
-                editProduct(product.id);
-            });
+            editButton.addEventListener(
+                "click",
+                () => editProduct(product.id)
+            );
 
-            deleteButton.addEventListener("click", () => {
-                deleteProduct(product.id);
-            });
+            deleteButton.addEventListener(
+                "click",
+                () => deleteProduct(product.id)
+            );
 
             details.appendChild(name);
             details.appendChild(price);
@@ -1616,217 +2226,324 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 32. GET SAVED PRICING TYPE
+    // 34. GET SAVED PRICING TYPE
     // ==========================================
 
     function getSavedPricingType(product) {
 
-        if (product.pricingType) return product.pricingType;
-        if (product.prices) return "sizes";
-        if (product.price !== undefined) return "fixed";
+        if (product.pricingType) {
+            return product.pricingType;
+        }
+
+        if (product.prices) {
+            return "sizes";
+        }
+
+        if (product.price !== undefined) {
+            return "fixed";
+        }
 
         return "sizes";
     }
 
     // ==========================================
-    // 33. SAVE NEW OR EDITED PRODUCT
+    // 35. SAVE NEW OR EDITED PRODUCT
     // ==========================================
 
     if (saveProductBtn) {
 
-        saveProductBtn.addEventListener("click", async () => {
+        saveProductBtn.addEventListener(
+            "click",
+            async () => {
 
-            const name = getValue("productName");
-            const description = getValue("productDescription");
-            const category = getValue("productCategory");
+                const name =
+                    getValue("productName");
 
-            if (!name) {
-                alert("Please enter the product name.");
-                productName?.focus();
-                return;
-            }
+                const description =
+                    getValue("productDescription");
 
-            if (!category) {
-                alert("Please enter a product category.");
-                productCategory?.focus();
-                return;
-            }
+                const category =
+                    getValue("productCategory");
 
-            const type = pricingType?.value || "fixed";
+                if (!name) {
 
-            let priceData = {};
+                    alert("Please enter the product name.");
 
-            if (type === "fixed") {
+                    productName?.focus();
 
-                if (!validPrice(fixedPrice.value)) {
-                    alert("Please enter a valid product price.");
-                    fixedPrice?.focus();
                     return;
                 }
 
-                priceData = {
-                    pricingType: "fixed",
-                    price: Number(fixedPrice.value)
-                };
+                if (!category) {
 
-            } else {
+                    alert("Please enter a product category.");
 
-                const sizeValues = {
-                    small: smallPrice?.value.trim() || "",
-                    medium: mediumPrice?.value.trim() || "",
-                    large: largePrice?.value.trim() || ""
-                };
+                    productCategory?.focus();
 
-                const enteredSizes =
-                    Object.entries(sizeValues)
-                        .filter(([, value]) => value !== "");
-
-                if (!enteredSizes.length) {
-                    alert("Please enter at least one size and its price.");
-                    smallPrice?.focus();
                     return;
                 }
 
-                for (const [size, value] of enteredSizes) {
+                const type =
+                    pricingType?.value || "fixed";
 
-                    if (!validPrice(value)) {
-                        alert("Please enter a valid price for " + size + ".");
-                        getElement(size + "Price")?.focus();
+                let priceData = {};
+
+                if (type === "fixed") {
+
+                    if (!validPrice(fixedPrice.value)) {
+
+                        alert(
+                            "Please enter a valid product price."
+                        );
+
+                        fixedPrice?.focus();
+
                         return;
                     }
+
+                    priceData = {
+                        pricingType: "fixed",
+                        price: Number(fixedPrice.value)
+                    };
+
+                } else {
+
+                    const sizeValues = {
+
+                        small:
+                            smallPrice?.value.trim() || "",
+
+                        medium:
+                            mediumPrice?.value.trim() || "",
+
+                        large:
+                            largePrice?.value.trim() || ""
+                    };
+
+                    const enteredSizes =
+                        Object.entries(sizeValues)
+                            .filter(([, value]) => value !== "");
+
+                    if (!enteredSizes.length) {
+
+                        alert(
+                            "Please enter at least one size and its price."
+                        );
+
+                        smallPrice?.focus();
+
+                        return;
+                    }
+
+                    for (const [size, value] of enteredSizes) {
+
+                        if (!validPrice(value)) {
+
+                            alert(
+                                "Please enter a valid price for " +
+                                size + "."
+                            );
+
+                            getElement(
+                                size + "Price"
+                            )?.focus();
+
+                            return;
+                        }
+                    }
+
+                    const prices = {};
+
+                    enteredSizes.forEach(([size, value]) => {
+                        prices[size] = Number(value);
+                    });
+
+                    priceData = {
+                        pricingType: "sizes",
+                        prices
+                    };
                 }
 
-                const prices = {};
+                const existingProduct =
+                    products.find(product =>
+                        String(product.id) ===
+                        String(editingProductId)
+                    );
 
-                enteredSizes.forEach(([size, value]) => {
-                    prices[size] = Number(value);
-                });
+                const image =
+                    uploadedProductImage ||
+                    (
+                        existingProduct
+                            ? existingProduct.image
+                            : ""
+                    );
 
-                priceData = {
-                    pricingType: "sizes",
-                    prices
+                if (!image) {
+
+                    alert("Please upload a product image.");
+
+                    return;
+                }
+
+                const customisations =
+                    getCustomisationGroups();
+
+                if (customisations === null) {
+                    return;
+                }
+
+                const productData = {
+
+                    id:
+                        editingProductId || makeId(),
+
+                    name,
+                    description,
+
+                    ...priceData,
+
+                    category,
+                    image,
+                    customisations
                 };
-            }
 
-            const existingProduct = products.find(product =>
-                String(product.id) === String(editingProductId)
-            );
+                const originalText =
+                    saveProductBtn.textContent;
 
-            const image = uploadedProductImage ||
-                (existingProduct ? existingProduct.image : "");
+                saveProductBtn.disabled = true;
+                saveProductBtn.textContent = "Saving...";
 
-            if (!image) {
-                alert("Please upload a product image.");
-                return;
-            }
+                try {
 
-            const customisations = getCustomisationGroups();
+                    if (!(await waitForConnection())) {
+                        return;
+                    }
 
-            if (customisations === null) return;
+                    // Use the latest product list after
+                    // connection initialisation.
+                    const updatedProducts =
+                        editingProductId
+                            ? products.map(product =>
+                                String(product.id) ===
+                                String(editingProductId)
+                                    ? productData
+                                    : product
+                            )
+                            : [...products, productData];
 
-            const productData = {
-                id: editingProductId || makeId(),
-                name,
-                description,
-                ...priceData,
-                category,
-                image,
-                customisations
-            };
+                    await connection.saveProducts(
+                        updatedProducts
+                    );
 
-            const previousProducts = products;
+                    products = updatedProducts;
 
-            const updatedProducts = editingProductId
-                ? products.map(product =>
-                    String(product.id) === String(editingProductId)
-                        ? productData
-                        : product
-                )
-                : [...products, productData];
+                    renderProducts();
 
-            const originalText = saveProductBtn.textContent;
+                    resetProductForm();
 
-            saveProductBtn.disabled = true;
-            saveProductBtn.textContent = "Saving...";
+                    if (productForm) {
+                        productForm.hidden = true;
+                    }
 
-            try {
+                    alert("Product saved successfully!");
 
-                await connection.saveProducts(updatedProducts);
+                } catch (error) {
 
-                savePermanentStorage(PRODUCTS_KEY, updatedProducts);
+                    console.error(
+                        "Product save failed:",
+                        error
+                    );
 
-                products = updatedProducts;
+                    alert(
+                        "The product could not be saved. " +
+                        error.message
+                    );
 
-                renderProducts();
-                resetProductForm();
+                } finally {
 
-                if (productForm) {
-                    productForm.hidden = true;
+                    saveProductBtn.disabled = false;
+
+                    saveProductBtn.textContent =
+                        editingProductId
+                            ? "Update Product"
+                            : originalText;
                 }
-
-                alert("Product saved successfully!");
-
-            } catch (error) {
-
-                console.error("Product save failed:", error);
-
-                products = previousProducts;
-
-                alert(
-                    "The product could not be saved. " +
-                    error.message
-                );
-
-            } finally {
-
-                saveProductBtn.disabled = false;
-                saveProductBtn.textContent = originalText;
             }
-        });
+        );
     }
 
     // ==========================================
-    // 34. EDIT PRODUCT
+    // 36. EDIT PRODUCT
     // ==========================================
 
     function editProduct(id) {
 
-        const product = products.find(item =>
-            String(item.id) === String(id)
-        );
+        const product =
+            products.find(item =>
+                String(item.id) === String(id)
+            );
 
         if (!product) return;
 
         editingProductId = product.id;
 
         setValue("productName", product.name);
-        setValue("productDescription", product.description);
-        setValue("productCategory", product.category);
 
-        const type = getSavedPricingType(product);
+        setValue(
+            "productDescription",
+            product.description
+        );
+
+        setValue(
+            "productCategory",
+            product.category
+        );
+
+        const type =
+            getSavedPricingType(product);
 
         setValue("pricingType", type);
 
         if (type === "fixed") {
 
-            setValue("fixedPrice", product.price ?? "");
+            setValue(
+                "fixedPrice",
+                product.price ?? ""
+            );
 
         } else {
 
-            const prices = product.prices || {};
+            const prices =
+                product.prices || {};
 
-            setValue("smallPrice", prices.small ?? "");
-            setValue("mediumPrice", prices.medium ?? "");
-            setValue("largePrice", prices.large ?? "");
+            setValue(
+                "smallPrice",
+                prices.small ?? ""
+            );
+
+            setValue(
+                "mediumPrice",
+                prices.medium ?? ""
+            );
+
+            setValue(
+                "largePrice",
+                prices.large ?? ""
+            );
         }
 
         updatePricingDisplay();
 
-        uploadedProductImage = product.image || "";
+        uploadedProductImage =
+            product.image || "";
 
         if (productImagePreview) {
-            productImagePreview.src = product.image || "";
-            productImagePreview.hidden = !product.image;
+
+            productImagePreview.src =
+                product.image || "";
+
+            productImagePreview.hidden =
+                !product.image;
         }
 
         if (productImage) {
@@ -1837,11 +2554,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             customisationGroupsContainer.innerHTML = "";
 
-            const groups = Array.isArray(product.customisations)
-                ? product.customisations
-                : [];
+            const groups =
+                Array.isArray(product.customisations)
+                    ? product.customisations
+                    : [];
 
             groups.forEach(group => {
+
                 customisationGroupsContainer.appendChild(
                     createCustomisationGroup(group)
                 );
@@ -1849,30 +2568,36 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         if (productFormTitle) {
-            productFormTitle.textContent = "Edit Product";
+            productFormTitle.textContent =
+                "Edit Product";
         }
 
         if (saveProductBtn) {
-            saveProductBtn.textContent = "Update Product";
+            saveProductBtn.textContent =
+                "Update Product";
         }
 
-        productForm.hidden = false;
+        if (productForm) {
 
-        productForm.scrollIntoView({
-            behavior: "smooth",
-            block: "start"
-        });
+            productForm.hidden = false;
+
+            productForm.scrollIntoView({
+                behavior: "smooth",
+                block: "start"
+            });
+        }
     }
 
     // ==========================================
-    // 35. DELETE PRODUCT
+    // 37. DELETE PRODUCT
     // ==========================================
 
     async function deleteProduct(id) {
 
-        const product = products.find(item =>
-            String(item.id) === String(id)
-        );
+        const product =
+            products.find(item =>
+                String(item.id) === String(id)
+            );
 
         if (!product) return;
 
@@ -1883,21 +2608,27 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (!confirmed) return;
 
-        const previousProducts = products;
-
-        const updatedProducts = products.filter(item =>
-            String(item.id) !== String(id)
-        );
-
         try {
 
-            await connection.saveProducts(updatedProducts);
+            if (!(await waitForConnection())) {
+                return;
+            }
 
-            savePermanentStorage(PRODUCTS_KEY, updatedProducts);
+            const updatedProducts =
+                products.filter(item =>
+                    String(item.id) !== String(id)
+                );
+
+            await connection.saveProducts(
+                updatedProducts
+            );
 
             products = updatedProducts;
 
-            if (String(editingProductId) === String(id)) {
+            if (
+                String(editingProductId) === String(id)
+            ) {
+
                 resetProductForm();
 
                 if (productForm) {
@@ -1909,9 +2640,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         } catch (error) {
 
-            console.error("Product deletion failed:", error);
-
-            products = previousProducts;
+            console.error(
+                "Product deletion failed:",
+                error
+            );
 
             alert(
                 "The product could not be deleted. " +
@@ -1921,51 +2653,85 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
-    // 36. FINISH LOADING SETTINGS
+    // 38. INITIAL PRODUCT DISPLAY
     // ==========================================
 
-    restoreRewardsSettings();
-    restoreHomepageFields();
-    restorePaymentSettings();
+    restoreAllSettings();
 
     renderProducts();
 
     // ==========================================
-    // 37. CHECK SUPABASE CONNECTION
+    // 39. SUPABASE STATUS
     // ==========================================
 
-    if (
-        connectSupabaseBtn ||
-        supabaseProjectSelection ||
-        supabaseConnectionStatus
-    ) {
+    async function updateSupabaseConnectionDisplay() {
 
         try {
 
-            await checkSupabaseOAuthReturn();
+            await publicDataReady;
+
+            const status =
+                connection.getConnectionStatus();
+
+            if (status.connected && status.project) {
+
+                setSupabaseStatus(
+                    "Connected project: " +
+                    (
+                        status.project.name ||
+                        status.project.ref
+                    )
+                );
+
+            } else {
+
+                setSupabaseStatus(
+                    "No Supabase project selected. Local Mode is active."
+                );
+            }
 
         } catch (error) {
 
-            console.error(
-                "Could not check the Supabase OAuth connection:",
+            console.warn(
+                "Supabase status could not be refreshed:",
                 error
-            );
-
-            setSupabaseStatus(
-                "Your Supabase connection could not be checked.",
-                "#B13D32"
-            );
-
-            setSupabaseMessage(
-                error.message ||
-                "Please try connecting your Supabase account again.",
-                "#B13D32"
             );
         }
     }
 
     // ==========================================
-    // 38. CHECK PAYSTACK CONNECTION
+    // 40. CHECK OAUTH RETURN ONLY WHEN NEEDED
+    // ==========================================
+
+    const urlParams =
+        new URLSearchParams(window.location.search);
+
+    const hasOAuthReturn =
+        urlParams.has("supabase_connected") ||
+        urlParams.has("error");
+
+    if (hasOAuthReturn) {
+
+        checkSupabaseOAuthReturn().catch(error => {
+
+            console.error(
+                "Supabase OAuth return failed:",
+                error
+            );
+
+            setSupabaseMessage(
+                error.message,
+                "#B13D32"
+            );
+        });
+
+    } else {
+
+        updateSupabaseConnectionDisplay();
+    }
+
+    // ==========================================
+    // 41. CHECK PAYSTACK CONNECTION
     // ==========================================
 
     async function checkPaystackConnection() {
@@ -1974,7 +2740,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         try {
 
-            const platform = await getPlatformClient();
+            const platform =
+                await getPlatformClient();
 
             const { data: sessionData } =
                 await platform.auth.getSession();
@@ -1983,7 +2750,11 @@ document.addEventListener("DOMContentLoaded", async () => {
                 sessionData?.session?.access_token;
 
             if (!accessToken) {
-                throw new Error("Please sign in again to check your Paystack connection.");
+
+                paystackConnectionStatus.textContent =
+                    "Please sign in again to check Paystack.";
+
+                return;
             }
 
             const { data, error } =
@@ -1994,7 +2765,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                             action: "get_paystack_status"
                         },
                         headers: {
-                            Authorization: "Bearer " + accessToken
+                            Authorization:
+                                "Bearer " + accessToken
                         }
                     }
                 );
@@ -2004,8 +2776,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
 
             if (!data || data.success === false) {
+
                 throw new Error(
-                    data?.error || "Could not check Paystack connection."
+                    data?.error ||
+                    "Could not check Paystack connection."
                 );
             }
 
@@ -2013,9 +2787,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
                 paystackConnectionStatus.textContent =
                     "Paystack Connected" +
-                    (data.email ? " — " + data.email : "");
+                    (
+                        data.email
+                            ? " — " + data.email
+                            : ""
+                    );
 
-                paystackConnectionStatus.style.color = "#477A45";
+                paystackConnectionStatus.style.color =
+                    "#477A45";
 
                 if (paystackEmail && data.email) {
                     paystackEmail.value = data.email;
@@ -2026,58 +2805,74 @@ document.addEventListener("DOMContentLoaded", async () => {
                 paystackConnectionStatus.textContent =
                     "Your Paystack account has not been connected yet.";
 
-                paystackConnectionStatus.style.color = "#B13D32";
+                paystackConnectionStatus.style.color =
+                    "#B13D32";
             }
 
         } catch (error) {
 
-            console.error("Paystack status check failed:", error);
+            console.error(
+                "Paystack status check failed:",
+                error
+            );
 
             paystackConnectionStatus.textContent =
                 "Could not check Paystack connection. Please try again.";
 
-            paystackConnectionStatus.style.color = "#B13D32";
+            paystackConnectionStatus.style.color =
+                "#B13D32";
         }
     }
 
     // ==========================================
-    // 39. CONNECT PAYSTACK ACCOUNT
+    // 42. CONNECT PAYSTACK ACCOUNT
     // ==========================================
 
     async function connectPaystackAccount() {
 
         const secretKey = window.prompt(
-            "Enter your Paystack Secret Key.\n\nUse your TEST secret key while testing."
+            "Enter your Paystack Secret Key.\n\n" +
+            "Use your TEST secret key while testing."
         );
 
         if (secretKey === null) return;
 
-        const cleanSecretKey = secretKey.trim();
+        const cleanSecretKey =
+            secretKey.trim();
 
-        if (
-            !/^sk_(test|live)_/.test(cleanSecretKey)
-        ) {
-            alert("Please enter a valid Paystack Secret Key.");
+        if (!/^sk_(test|live)_/.test(cleanSecretKey)) {
+
+            alert(
+                "Please enter a valid Paystack Secret Key."
+            );
+
             return;
         }
 
-        const originalText = connectPaystackBtn?.textContent;
+        const originalText =
+            connectPaystackBtn?.textContent;
 
         if (connectPaystackBtn) {
+
             connectPaystackBtn.disabled = true;
-            connectPaystackBtn.textContent = "Connecting...";
+
+            connectPaystackBtn.textContent =
+                "Connecting...";
         }
 
         if (paystackConnectionStatus) {
+
             paystackConnectionStatus.textContent =
                 "Verifying your Paystack account...";
 
-            paystackConnectionStatus.style.color = "#806B5D";
+            paystackConnectionStatus.style.color =
+                "#806B5D";
         }
 
         try {
 
-            const platform = await getPlatformClient();
+            const platform =
+                await getPlatformClient();
 
             const { data: sessionData } =
                 await platform.auth.getSession();
@@ -2086,7 +2881,10 @@ document.addEventListener("DOMContentLoaded", async () => {
                 sessionData?.session?.access_token;
 
             if (!accessToken) {
-                throw new Error("Please sign in to your Café Customiser account again.");
+
+                throw new Error(
+                    "Please sign in to your Café Customiser account again."
+                );
             }
 
             const { data, error } =
@@ -2101,7 +2899,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                             }
                         },
                         headers: {
-                            Authorization: "Bearer " + accessToken
+                            Authorization:
+                                "Bearer " + accessToken
                         }
                     }
                 );
@@ -2116,16 +2915,21 @@ document.addEventListener("DOMContentLoaded", async () => {
                     error.context &&
                     typeof error.context.json === "function"
                 ) {
+
                     try {
-                        const details = await error.context.json();
+
+                        const details =
+                            await error.context.json();
 
                         message =
                             details.error ||
                             details.message ||
                             message;
 
-                    } catch (readError) {
-                        console.warn("Could not read Paystack error details.");
+                    } catch {
+                        console.warn(
+                            "Could not read Paystack error details."
+                        );
                     }
                 }
 
@@ -2137,6 +2941,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 data.success !== true ||
                 data.connected !== true
             ) {
+
                 throw new Error(
                     data?.error ||
                     data?.message ||
@@ -2152,9 +2957,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
                 paystackConnectionStatus.textContent =
                     "Paystack Connected" +
-                    (data.email ? " — " + data.email : "");
+                    (
+                        data.email
+                            ? " — " + data.email
+                            : ""
+                    );
 
-                paystackConnectionStatus.style.color = "#477A45";
+                paystackConnectionStatus.style.color =
+                    "#477A45";
             }
 
             alert(
@@ -2163,39 +2973,53 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         } catch (error) {
 
-            console.error("Paystack connection failed:", error);
+            console.error(
+                "Paystack connection failed:",
+                error
+            );
 
             if (paystackConnectionStatus) {
 
                 paystackConnectionStatus.textContent =
                     "Connection failed: " + error.message;
 
-                paystackConnectionStatus.style.color = "#B13D32";
+                paystackConnectionStatus.style.color =
+                    "#B13D32";
             }
 
             alert(
-                "Paystack connection failed: " + error.message
+                "Paystack connection failed: " +
+                error.message
             );
 
         } finally {
 
             if (connectPaystackBtn) {
+
                 connectPaystackBtn.disabled = false;
 
                 connectPaystackBtn.textContent =
-                    originalText || "Connect My Paystack Account";
+                    originalText ||
+                    "Connect My Paystack Account";
             }
         }
     }
 
     if (connectPaystackBtn) {
+
         connectPaystackBtn.addEventListener(
             "click",
             connectPaystackAccount
         );
     }
 
-    // Check the saved Paystack connection when settings open.
-    await checkPaystackConnection();
+    // ==========================================
+    // 43. BACKGROUND PAYSTACK CHECK
+    // ==========================================
+
+    // Do not await this request.
+    // It must not hold up the settings interface.
+
+    checkPaystackConnection();
 
 });
