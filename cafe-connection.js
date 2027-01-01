@@ -6,7 +6,8 @@
    LOCAL MODE:
    - IndexedDB is the primary storage for
      business settings and products.
-   - localStorage remains a compatibility backup.
+   - Old localStorage data is migrated safely.
+   - No duplicate large localStorage backups.
 
    PUBLIC MODE:
    - Uses cafe-data-gateway.
@@ -21,7 +22,7 @@
    - Logging out never deletes business data.
    - Customer authentication is separate.
    - Public customer order submission is not
-     implemented yet.
+     implemented in this owner connection system.
 ============================================ */
 
 (function () {
@@ -101,6 +102,7 @@
             };
 
             request.onerror = () => {
+
                 databasePromise = null;
 
                 reject(
@@ -110,6 +112,7 @@
             };
 
             request.onblocked = () => {
+
                 databasePromise = null;
 
                 reject(
@@ -123,30 +126,27 @@
         return databasePromise;
     }
 
+    // ==========================================
+    // 3. READ PERSISTENT STORAGE
+    // ==========================================
+
     async function readPersistentStorage(key, fallback) {
 
         const db = await openDatabase();
 
-        return new Promise((resolve, reject) => {
+        const indexedData = await new Promise((resolve, reject) => {
 
             const transaction = db.transaction(
                 OBJECT_STORE,
                 "readonly"
             );
 
-            const store = transaction.objectStore(OBJECT_STORE);
-            const request = store.get(key);
+            const request = transaction
+                .objectStore(OBJECT_STORE)
+                .get(key);
 
             request.onsuccess = () => {
-
-                if (request.result !== undefined) {
-                    resolve(request.result);
-                    return;
-                }
-
-                const oldData = readStorage(key, fallback);
-
-                resolve(oldData);
+                resolve(request.result);
             };
 
             request.onerror = () => {
@@ -156,7 +156,77 @@
                 );
             };
         });
+
+        // IndexedDB already contains the data.
+        if (indexedData !== undefined) {
+            return indexedData;
+        }
+
+        // Recover data from the old localStorage system.
+        const oldData = readStorage(key, fallback);
+
+        const oldDataExists = hasStorage(key);
+
+        if (!oldDataExists) {
+            return fallback;
+        }
+
+        // Migrate the old data into IndexedDB.
+        try {
+
+            await new Promise((resolve, reject) => {
+
+                const transaction = db.transaction(
+                    OBJECT_STORE,
+                    "readwrite"
+                );
+
+                transaction.objectStore(OBJECT_STORE)
+                    .put(oldData, key);
+
+                transaction.oncomplete = resolve;
+
+                transaction.onerror = () => {
+                    reject(
+                        transaction.error ||
+                        new Error("Storage migration failed.")
+                    );
+                };
+
+                transaction.onabort = () => {
+                    reject(
+                        transaction.error ||
+                        new Error("Storage migration was interrupted.")
+                    );
+                };
+            });
+
+            // Delete old copy only after successful migration.
+            try {
+                localStorage.removeItem(key);
+            } catch (error) {
+                console.warn(
+                    "Old localStorage copy could not be removed:",
+                    error
+                );
+            }
+
+        } catch (error) {
+
+            console.warn(
+                "Could not migrate old browser data:",
+                error
+            );
+
+            // Preserve the old data if migration fails.
+        }
+
+        return oldData;
     }
+
+    // ==========================================
+    // 4. WRITE PERSISTENT STORAGE
+    // ==========================================
 
     async function writePersistentStorage(key, value) {
 
@@ -175,14 +245,13 @@
 
             transaction.oncomplete = () => {
 
+                // IndexedDB is now the primary storage.
+                // Remove the previous duplicate copy.
                 try {
-                    localStorage.setItem(
-                        key,
-                        JSON.stringify(value)
-                    );
+                    localStorage.removeItem(key);
                 } catch (error) {
                     console.warn(
-                        "Local compatibility backup failed:",
+                        "Old localStorage copy could not be removed:",
                         error
                     );
                 }
@@ -206,6 +275,10 @@
         });
     }
 
+    // ==========================================
+    // 5. REMOVE PERSISTENT STORAGE
+    // ==========================================
+
     async function removePersistentStorage(key) {
 
         const db = await openDatabase();
@@ -220,14 +293,29 @@
             transaction.objectStore(OBJECT_STORE).delete(key);
 
             transaction.oncomplete = () => {
+
+                try {
+                    localStorage.removeItem(key);
+                } catch (error) {
+                    console.warn(error);
+                }
+
                 resolve(true);
             };
 
             transaction.onerror = () => {
                 reject(transaction.error);
             };
+
+            transaction.onabort = () => {
+                reject(transaction.error);
+            };
         });
     }
+
+    // ==========================================
+    // 6. BROWSER STORAGE PERSISTENCE REQUEST
+    // ==========================================
 
     async function requestPersistentBrowserStorage() {
 
@@ -236,6 +324,7 @@
             typeof navigator.storage.persist === "function"
         ) {
             try {
+
                 const granted = await navigator.storage.persist();
 
                 console.info(
@@ -246,6 +335,7 @@
                 return granted;
 
             } catch (error) {
+
                 console.warn(
                     "Could not request persistent storage:",
                     error
@@ -257,7 +347,7 @@
     }
 
     // ==========================================
-    // 3. LEGACY STORAGE HELPERS
+    // 7. LEGACY STORAGE HELPERS
     // ==========================================
 
     function readStorage(key, fallback) {
@@ -284,18 +374,43 @@
 
     function writeStorage(key, value) {
 
-        localStorage.setItem(
-            key,
-            JSON.stringify(value)
-        );
+        try {
+
+            localStorage.setItem(
+                key,
+                JSON.stringify(value)
+            );
+
+            return true;
+
+        } catch (error) {
+
+            console.warn(
+                "Browser localStorage is full or unavailable:",
+                key,
+                error
+            );
+
+            return false;
+        }
     }
 
     function removeStorage(key) {
-        localStorage.removeItem(key);
+
+        try {
+            localStorage.removeItem(key);
+        } catch (error) {
+            console.warn("Could not remove local storage:", error);
+        }
     }
 
     function hasStorage(key) {
-        return localStorage.getItem(key) !== null;
+
+        try {
+            return localStorage.getItem(key) !== null;
+        } catch {
+            return false;
+        }
     }
 
     function normaliseEmail(email) {
@@ -340,7 +455,7 @@
     }
 
     // ==========================================
-    // 4. PLATFORM SUPABASE CONFIGURATION
+    // 8. PLATFORM SUPABASE CONFIGURATION
     // ==========================================
 
     function normaliseSupabaseUrl(url) {
@@ -394,7 +509,7 @@
     }
 
     // ==========================================
-    // 5. MODE
+    // 9. MODE
     // ==========================================
 
     function getMode() {
@@ -410,7 +525,7 @@
     }
 
     // ==========================================
-    // 6. PLATFORM SUPABASE CLIENT
+    // 10. PLATFORM SUPABASE CLIENT
     // ==========================================
 
     async function loadSupabaseLibrary() {
@@ -460,7 +575,7 @@
     }
 
     // ==========================================
-    // 7. OWNER AUTHENTICATION
+    // 11. OWNER AUTHENTICATION
     // ==========================================
 
     async function getCurrentUser() {
@@ -646,7 +761,7 @@
     }
 
     // ==========================================
-    // 8. SUPABASE OAUTH
+    // 12. SUPABASE OAUTH
     // ==========================================
 
     async function invokeOAuth(body) {
@@ -742,7 +857,7 @@
     }
 
     // ==========================================
-    // 9. SECURE GATEWAY
+    // 13. SECURE OWNER GATEWAY
     // ==========================================
 
     async function invokeGateway(action, payload = {}) {
@@ -798,7 +913,7 @@
     }
 
     // ==========================================
-    // 10. LOCAL DATA MIGRATION
+    // 14. LOCAL DATA MIGRATION
     // ==========================================
 
     function getMigrationKey(ownerId, projectRef) {
@@ -855,7 +970,7 @@
 
         if (remoteHasData) {
 
-            localStorage.setItem(
+            writeStorage(
                 getMigrationKey(ownerId, projectRef),
                 "complete"
             );
@@ -895,7 +1010,7 @@
             );
         }
 
-        localStorage.setItem(
+        writeStorage(
             getMigrationKey(ownerId, projectRef),
             "complete"
         );
@@ -909,7 +1024,7 @@
     }
 
     // ==========================================
-    // 11. CONNECTION MODE
+    // 15. CONNECTION MODE
     // ==========================================
 
     async function refreshConnectionMode() {
@@ -1029,7 +1144,7 @@
     }
 
     // ==========================================
-    // 12. INITIALISE
+    // 16. INITIALISE
     // ==========================================
 
     async function initialize() {
@@ -1041,6 +1156,7 @@
         initializationPromise = (async function () {
 
             await openDatabase();
+
             await requestPersistentBrowserStorage();
 
             await getPlatformSupabase();
@@ -1092,7 +1208,7 @@
     }
 
     // ==========================================
-    // 13. BUSINESS SETTINGS + BUSINESS ID
+    // 17. BUSINESS SETTINGS + BUSINESS ID
     // ==========================================
 
     async function getSettings() {
@@ -1136,14 +1252,7 @@
             );
         }
 
-        /*
-         * FIRST:
-         * Ask the owner gateway to create or retrieve
-         * this owner's permanent Business ID.
-         *
-         * This works in both Local Mode and Public Mode.
-         */
-
+        // Retrieve or create the permanent Business ID.
         const businessResult = await invokeGateway(
             "get_or_create_business",
             {
@@ -1160,22 +1269,12 @@
             );
         }
 
-        /*
-         * Attach the permanent Business ID to
-         * the business settings.
-         */
-
         const updatedSettings = {
             ...settings,
             businessId
         };
 
-        /*
-         * LOCAL MODE:
-         * Save the settings and Business ID
-         * to IndexedDB and localStorage backup.
-         */
-
+        // LOCAL MODE: IndexedDB only.
         if (isLocalMode()) {
 
             return await writePersistentStorage(
@@ -1184,12 +1283,7 @@
             );
         }
 
-        /*
-         * PUBLIC MODE:
-         * Save the settings and Business ID
-         * to the buyer's connected Supabase project.
-         */
-
+        // PUBLIC MODE: connected Supabase.
         const result = await callPublicGateway(
             "save_settings",
             {
@@ -1204,7 +1298,7 @@
     }
 
     // ==========================================
-    // 14. PRODUCTS
+    // 18. PRODUCTS
     // ==========================================
 
     async function getProducts() {
@@ -1234,6 +1328,7 @@
             );
         }
 
+        // LOCAL MODE: IndexedDB only.
         if (isLocalMode()) {
 
             return await writePersistentStorage(
@@ -1242,6 +1337,7 @@
             );
         }
 
+        // PUBLIC MODE: connected Supabase.
         const result = await callPublicGateway(
             "save_products",
             { products }
@@ -1253,7 +1349,7 @@
     }
 
     // ==========================================
-    // 15. CART
+    // 19. CART
     // ==========================================
 
     function getCart() {
@@ -1278,7 +1374,7 @@
     }
 
     // ==========================================
-    // 16. CURRENT ORDER
+    // 20. CURRENT ORDER
     // ==========================================
 
     function getCurrentOrder() {
@@ -1300,7 +1396,7 @@
     }
 
     // ==========================================
-    // 17. LOCAL ORDERS
+    // 21. LOCAL ORDERS
     // ==========================================
 
     function getLocalOrders() {
@@ -1321,7 +1417,7 @@
     }
 
     // ==========================================
-    // 18. CREATE ORDER
+    // 22. CREATE ORDER
     // ==========================================
 
     async function saveOrder(order) {
@@ -1347,7 +1443,7 @@
     }
 
     // ==========================================
-    // 19. READ PUBLIC ORDERS
+    // 23. READ PUBLIC ORDERS
     // ==========================================
 
     async function getPublicOrders() {
@@ -1362,7 +1458,7 @@
     }
 
     // ==========================================
-    // 20. UPDATE ORDER STATUS
+    // 24. UPDATE ORDER STATUS
     // ==========================================
 
     async function updateOrderStatus(orderId, status) {
@@ -1398,7 +1494,7 @@
     }
 
     // ==========================================
-    // 21. EXPOSE API
+    // 25. EXPOSE API
     // ==========================================
 
     window.CafeConnection = {
