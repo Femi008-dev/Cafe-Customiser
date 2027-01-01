@@ -1,0 +1,1008 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Complete Payment</title>
+
+    <link rel="stylesheet" href="brew.css">
+
+    <style>
+        :root {
+            --cream: #F5EFE5;
+            --brown: #493126;
+            --accent: #713D25;
+            --muted: #88776b;
+            --border: #e9ded2;
+            --white: #fff;
+        }
+
+        body {
+            background: var(--cream);
+            color: var(--brown);
+        }
+
+        .payment-page {
+            width: min(92%, 540px);
+            margin: 32px auto 55px;
+        }
+
+        .payment-header {
+            margin-bottom: 25px;
+        }
+
+        .payment-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            color: var(--accent);
+            text-decoration: none;
+            font-size: 14px;
+            margin-bottom: 22px;
+        }
+
+        .payment-header h1 {
+            font-size: clamp(27px, 6vw, 35px);
+            line-height: 1.2;
+            margin: 0 0 9px;
+            color: var(--brown);
+        }
+
+        .payment-header p {
+            margin: 0;
+            color: var(--muted);
+            line-height: 1.6;
+            font-size: 14px;
+        }
+
+        .payment-card {
+            background: var(--white);
+            border: 1px solid var(--border);
+            border-radius: 17px;
+            padding: 20px;
+            margin-bottom: 19px;
+            box-shadow: 0 5px 18px rgba(73,49,38,.035);
+        }
+
+        .section-heading {
+            font-size: 17px;
+            margin: 0 0 17px;
+            color: var(--brown);
+        }
+
+        .order-number {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            color: var(--muted);
+            font-size: 13px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .order-number strong {
+            color: var(--brown);
+        }
+
+        .order-items {
+            padding: 5px 0;
+        }
+
+        .order-item {
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+            padding: 12px 0;
+            font-size: 14px;
+        }
+
+        .order-item-name {
+            font-weight: 600;
+        }
+
+        .order-item-meta {
+            color: var(--muted);
+            font-size: 12px;
+            margin-top: 4px;
+        }
+
+        .order-item-price {
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .order-total {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid var(--border);
+            padding-top: 17px;
+            margin-top: 5px;
+            font-weight: 700;
+            font-size: 17px;
+        }
+
+        .order-total strong {
+            font-size: 21px;
+            color: var(--accent);
+        }
+
+        .payment-methods {
+            display: grid;
+            gap: 12px;
+        }
+
+        .method-option {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            border: 1px solid var(--border);
+            border-radius: 13px;
+            padding: 16px;
+            cursor: pointer;
+            background: #fff;
+            transition: border-color .2s, background .2s;
+        }
+
+        .method-option.selected {
+            border: 1.5px solid var(--accent);
+            background: #fbf7f1;
+        }
+
+        .method-option input {
+            width: 18px;
+            height: 18px;
+            accent-color: var(--accent);
+            flex-shrink: 0;
+        }
+
+        .method-icon {
+            width: 43px;
+            height: 43px;
+            display: grid;
+            place-items: center;
+            border-radius: 11px;
+            background: #f5eee6;
+            color: var(--accent);
+            font-size: 19px;
+            flex-shrink: 0;
+        }
+
+        .method-text {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .method-text strong {
+            display: block;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .method-text small {
+            display: block;
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .method-check {
+            color: var(--accent);
+            font-size: 17px;
+            opacity: 0;
+        }
+
+        .method-option.selected .method-check {
+            opacity: 1;
+        }
+
+        .method-details {
+            display: none;
+            margin-top: 16px;
+            padding: 17px;
+            border-radius: 13px;
+            background: #faf6f0;
+            border: 1px solid var(--border);
+        }
+
+        .method-details.active {
+            display: block;
+        }
+
+        .method-details h3 {
+            margin: 0 0 8px;
+            font-size: 16px;
+        }
+
+        .method-details p {
+            font-size: 13px;
+            line-height: 1.6;
+            color: var(--muted);
+        }
+
+        .field-label {
+            display: block;
+            margin: 16px 0 7px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .payment-input,
+        .payment-textarea {
+            display: block;
+            width: 100%;
+            box-sizing: border-box;
+            padding: 13px;
+            border: 1px solid #dcd0c4;
+            border-radius: 9px;
+            background: #fff;
+            color: var(--brown);
+            font: inherit;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .payment-input:focus,
+        .payment-textarea:focus {
+            border-color: var(--accent);
+        }
+
+        .payment-textarea {
+            min-height: 85px;
+            resize: vertical;
+        }
+
+        .bank-information {
+            padding: 14px;
+            border-radius: 10px;
+            background: #fff;
+            line-height: 1.8;
+            font-size: 13px;
+            overflow-wrap: anywhere;
+        }
+
+        .bank-information p {
+            margin: 4px 0;
+            color: var(--brown);
+        }
+
+        .bank-information strong {
+            display: inline-block;
+            min-width: 105px;
+        }
+
+        .payment-note {
+            font-size: 12px !important;
+            margin-bottom: 0;
+        }
+
+        .payment-bottom {
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 18px;
+            margin-top: 20px;
+        }
+
+        .secure-note {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            color: var(--muted);
+            font-size: 11px;
+            margin-bottom: 14px;
+        }
+
+        .continue-button {
+            display: block;
+            width: 100%;
+            border: none;
+            border-radius: 11px;
+            padding: 16px;
+            background: var(--accent);
+            color: #fff;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: opacity .2s;
+        }
+
+        .continue-button:disabled {
+            opacity: .55;
+            cursor: not-allowed;
+        }
+
+        .payment-message {
+            display: none;
+            padding: 12px;
+            border-radius: 9px;
+            margin-top: 14px;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .payment-message.show {
+            display: block;
+        }
+
+        .payment-message.error {
+            color: #9b2929;
+            background: #fff0ed;
+        }
+
+        .payment-message.success {
+            color: #246b40;
+            background: #edf8f0;
+        }
+
+        .empty-payment {
+            padding: 20px;
+            text-align: center;
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.6;
+            background: #faf6f0;
+            border-radius: 12px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @media (min-width: 700px) {
+            .payment-page {
+                margin-top: 48px;
+            }
+
+            .payment-card {
+                padding: 24px;
+            }
+        }
+        
+        
+/* =====================================
+   PAYMENT HEADER — LAYOUT FIX
+===================================== */
+
+.payment-page {
+    display: block !important;
+    width: min(92%, 540px) !important;
+    max-width: 540px;
+    margin: 32px auto 55px !important;
+}
+
+.payment-header {
+    display: block !important;
+    width: 100% !important;
+    margin-bottom: 25px !important;
+    text-align: left !important;
+}
+
+.payment-header .payment-back {
+    display: inline-flex !important;
+    width: fit-content !important;
+    margin: 0 0 22px !important;
+    font-size: 14px !important;
+}
+
+.payment-header h1 {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    font-size: clamp(29px, 8vw, 38px) !important;
+    line-height: 1.15 !important;
+    margin: 0 0 12px !important;
+    letter-spacing: -1px;
+    text-align: left !important;
+}
+
+.payment-header p {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    font-size: 14px !important;
+    line-height: 1.7 !important;
+    margin: 0 !important;
+    text-align: left !important;
+}
+
+.payment-card {
+    display: block !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+@media (min-width: 700px) {
+    .payment-page {
+        max-width: 600px;
+    }
+
+    .payment-header h1 {
+        font-size: 40px !important;
+    }
+}
+
+    </style>
+</head>
+
+<body>
+
+<main class="payment-page">
+
+    <header class="payment-header">
+        <a href="checkout.html" class="payment-back">← Back to checkout</a>
+
+        <h1>Complete Your Payment</h1>
+        <p>Review your order and choose how you'd like to pay.</p>
+    </header>
+
+    <section class="payment-card">
+        <h2 class="section-heading">Your Order</h2>
+
+        <div class="order-number">
+            <span>Order reference</span>
+            <strong id="paymentOrderNumber">Loading...</strong>
+        </div>
+
+        <div class="order-items" id="paymentOrderItems"></div>
+
+        <div class="order-total">
+            <span>Total to pay</span>
+            <strong id="paymentTotal">₦0</strong>
+        </div>
+    </section>
+
+    <section class="payment-card" id="paymentContent">
+        <h2 class="section-heading">Choose Payment Method</h2>
+
+        <div class="payment-methods" id="paymentOptions"></div>
+
+        <div class="method-details" id="paystackDetails">
+            <h3>Pay securely online</h3>
+            <p>Enter your email address. You'll be redirected to Paystack to complete your payment.</p>
+
+            <label class="field-label" for="paymentEmail">
+                Email address
+            </label>
+
+            <input
+                class="payment-input"
+                type="email"
+                id="paymentEmail"
+                placeholder="you@example.com"
+                autocomplete="email"
+            >
+        </div>
+
+        <div class="method-details" id="bankDetailsSection">
+            <h3>Bank transfer details</h3>
+            <p>Use the account details below to make your transfer.</p>
+
+            <div class="bank-information" id="bankInformation"></div>
+
+            <label class="field-label" for="transferReference">
+                Transfer reference
+            </label>
+
+            <input
+                class="payment-input"
+                type="text"
+                id="transferReference"
+                placeholder="Enter your transfer reference"
+            >
+
+            <label class="field-label" for="transferNote">
+                Additional note (optional)
+            </label>
+
+            <textarea
+                class="payment-textarea"
+                id="transferNote"
+                placeholder="Any extra information for the café..."
+            ></textarea>
+
+            <p class="payment-note">
+                Your order will remain awaiting confirmation until the café verifies your transfer.
+            </p>
+        </div>
+
+        <div class="payment-bottom">
+            <div class="secure-note">
+                <span>♧</span>
+                <span>Secure payment process</span>
+            </div>
+
+            <button
+                type="button"
+                class="continue-button"
+                id="continuePaymentButton"
+                disabled
+            >
+                Continue to Payment
+            </button>
+
+            <p
+                id="paymentMessage"
+                class="payment-message"
+                aria-live="polite"
+            ></p>
+        </div>
+    </section>
+
+</main>
+
+<script src="cafe-config.js"></script>
+<script src="cafe-connection.js"></script>
+
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+    "use strict";
+
+    const CUSTOMER_GATEWAY =
+        "https://cpytvevvafcybkppzqde.supabase.co/functions/v1/cafe-customer-gateway";
+
+    const connection = window.CafeConnection;
+
+    const orderNumberElement =
+        document.getElementById("paymentOrderNumber");
+
+    const orderItemsElement =
+        document.getElementById("paymentOrderItems");
+
+    const totalElement =
+        document.getElementById("paymentTotal");
+
+    const paymentOptions =
+        document.getElementById("paymentOptions");
+
+    const paystackDetails =
+        document.getElementById("paystackDetails");
+
+    const bankDetailsSection =
+        document.getElementById("bankDetailsSection");
+
+    const bankInformation =
+        document.getElementById("bankInformation");
+
+    const continueButton =
+        document.getElementById("continuePaymentButton");
+
+    const paymentMessage =
+        document.getElementById("paymentMessage");
+
+    let order = null;
+    let settings = {};
+    let selectedMethod = "";
+
+    function money(value) {
+        return "₦" + Number(value || 0).toLocaleString("en-NG");
+    }
+
+    function escapeHTML(value) {
+        return String(value ?? "").replace(/[&<>"']/g, character => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        })[character]);
+    }
+
+    function showMessage(message, type = "") {
+        paymentMessage.textContent = message;
+        paymentMessage.className = "payment-message show";
+
+        if (type) {
+            paymentMessage.classList.add(type);
+        }
+    }
+
+    function clearMessage() {
+        paymentMessage.textContent = "";
+        paymentMessage.className = "payment-message";
+    }
+
+    // LOAD ORDER
+
+    try {
+        order = JSON.parse(
+            localStorage.getItem("cafeCurrentOrder") || "null"
+        );
+    } catch {
+        order = null;
+    }
+
+   if (!order || !order.id) {
+
+    document.querySelector(".payment-card").classList.add("hidden");
+
+    document.getElementById("paymentContent").innerHTML = `
+        <div class="empty-payment">
+            <h3>Ready for your order?</h3>
+            <p>
+                Your order summary and available payment methods
+                will appear here after you complete checkout.
+            </p>
+        </div>
+    `;
+
+    return;
+}
+
+    const orderAccessToken = localStorage.getItem(
+        `cafeOrderAccess_${order.id}`
+    );
+
+    if (!orderAccessToken) {
+        showMessage(
+            "Your order security information is missing. Please contact the café.",
+            "error"
+        );
+        return;
+    }
+
+    // LOAD SETTINGS
+
+    try {
+        if (connection &&
+            typeof connection.getSettings === "function") {
+            settings = await connection.getSettings() || {};
+        } else if (connection &&
+            typeof connection.getLocalSettings === "function") {
+            settings = await connection.getLocalSettings() || {};
+        }
+    } catch (error) {
+        console.error("Could not load settings:", error);
+    }
+
+    if (!settings || !Object.keys(settings).length) {
+        try {
+            settings = JSON.parse(
+                localStorage.getItem("cafeSettingsDraft") || "{}"
+            );
+        } catch {
+            settings = {};
+        }
+    }
+
+    // DISPLAY ORDER
+
+    orderNumberElement.textContent =
+        order.orderNumber || "—";
+
+    totalElement.textContent = money(order.total);
+
+    orderItemsElement.innerHTML = "";
+
+    if (Array.isArray(order.items)) {
+        order.items.forEach(item => {
+            const row = document.createElement("div");
+            row.className = "order-item";
+
+            const details = document.createElement("div");
+
+            const name = document.createElement("div");
+            name.className = "order-item-name";
+            name.textContent = item.name || item.drink || "Item";
+
+            const meta = document.createElement("div");
+            meta.className = "order-item-meta";
+            meta.textContent =
+                `Quantity: ${Number(item.quantity || 1)}`;
+
+            details.appendChild(name);
+            details.appendChild(meta);
+
+            const price = document.createElement("div");
+            price.className = "order-item-price";
+            price.textContent = money(
+                item.total ??
+                (Number(item.price || 0) * Number(item.quantity || 1))
+            );
+
+            row.appendChild(details);
+            row.appendChild(price);
+
+            orderItemsElement.appendChild(row);
+        });
+    }
+
+    // PAYMENT OPTIONS FROM OWNER SETTINGS
+
+    const configuredMethod = String(
+        settings.paymentMethod || "none"
+    ).toLowerCase();
+
+    const paystackEnabled =
+        configuredMethod === "paystack" ||
+        configuredMethod === "both";
+
+    const bankEnabled =
+        configuredMethod === "bank_transfer" ||
+        configuredMethod === "both";
+
+    function selectMethod(method, card) {
+        selectedMethod = method;
+
+        document.querySelectorAll(".method-option").forEach(option => {
+            option.classList.remove("selected");
+            option.querySelector("input").checked = false;
+        });
+
+        card.classList.add("selected");
+        card.querySelector("input").checked = true;
+
+        paystackDetails.classList.toggle(
+            "active",
+            method === "paystack"
+        );
+
+        bankDetailsSection.classList.toggle(
+            "active",
+            method === "bank_transfer"
+        );
+
+        continueButton.disabled = false;
+
+        clearMessage();
+    }
+
+    function addMethod(method, title, description, symbol) {
+        const card = document.createElement("label");
+        card.className = "method-option";
+
+        card.innerHTML = `
+            <input type="radio" name="paymentMethod" value="${method}">
+            <span class="method-icon">${symbol}</span>
+            <span class="method-text">
+                <strong>${title}</strong>
+                <small>${description}</small>
+            </span>
+            <span class="method-check">✓</span>
+        `;
+
+        card.addEventListener("click", () => {
+            selectMethod(method, card);
+        });
+
+        paymentOptions.appendChild(card);
+    }
+
+    if (paystackEnabled) {
+        addMethod(
+            "paystack",
+            "Paystack",
+            "Pay online securely with your card or supported payment options.",
+            "↗"
+        );
+    }
+
+    if (bankEnabled) {
+        addMethod(
+            "bank_transfer",
+            "Bank Transfer",
+            "Transfer directly to the café's bank account.",
+            "₦"
+        );
+    }
+
+    if (!paystackEnabled && !bankEnabled) {
+        paymentOptions.innerHTML = `
+            <div class="empty-payment">
+                <h3>No payment method available</h3>
+                <p>The café has not enabled an online payment method. Please contact the café.</p>
+            </div>
+        `;
+
+        continueButton.disabled = true;
+        return;
+    }
+
+    // BANK DETAILS
+
+    if (bankEnabled) {
+        bankInformation.innerHTML = `
+            <p><strong>Bank:</strong> ${escapeHTML(settings.bankName || "Not provided")}</p>
+            <p><strong>Account name:</strong> ${escapeHTML(settings.accountName || "Not provided")}</p>
+            <p><strong>Account number:</strong> ${escapeHTML(settings.accountNumber || "Not provided")}</p>
+            <p><strong>Amount:</strong> ${money(order.total)}</p>
+            ${
+                settings.transferInstructions
+                    ? `<p><strong>Instructions:</strong> ${escapeHTML(settings.transferInstructions)}</p>`
+                    : ""
+            }
+        `;
+    }
+
+    // GATEWAY REQUEST
+
+    async function gatewayRequest(action, extra = {}) {
+        if (!settings.businessId) {
+            throw new Error(
+                "The café Business ID could not be loaded."
+            );
+        }
+
+        const response = await fetch(CUSTOMER_GATEWAY, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                action,
+                payload: {
+                    businessId: settings.businessId,
+                    orderId: order.id,
+                    orderAccessToken,
+                    ...extra
+                }
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.error || "Your request could not be completed."
+            );
+        }
+
+        return result;
+    }
+
+    // SINGLE BOTTOM BUTTON
+
+    continueButton.addEventListener("click", async () => {
+        if (!selectedMethod) {
+            showMessage("Please select a payment method.", "error");
+            return;
+        }
+
+        try {
+            continueButton.disabled = true;
+            clearMessage();
+
+            if (selectedMethod === "paystack") {
+                const email = document.getElementById(
+                    "paymentEmail"
+                ).value.trim();
+
+                if (!email ||
+                    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                    throw new Error("Please enter a valid email address.");
+                }
+
+                continueButton.textContent = "Connecting to Paystack...";
+
+                const result = await gatewayRequest(
+                    "initialize_payment",
+                    { email }
+                );
+
+                if (!result.authorizationUrl) {
+                    throw new Error(
+                        "The payment link could not be created."
+                    );
+                }
+
+                window.location.href = result.authorizationUrl;
+                return;
+            }
+
+            if (selectedMethod === "bank_transfer") {
+                const transferReference = document.getElementById(
+                    "transferReference"
+                ).value.trim();
+
+                if (!transferReference) {
+                    throw new Error(
+                        "Please enter your transfer reference after making the transfer."
+                    );
+                }
+
+                continueButton.textContent = "Submitting transfer...";
+
+                const transferNote = document.getElementById(
+                    "transferNote"
+                ).value.trim();
+
+                const result = await gatewayRequest(
+                    "submit_transfer",
+                    {
+                        transferReference,
+                        transferNote
+                    }
+                );
+
+                order.payment = {
+                    method: "bank_transfer",
+                    status: "awaiting_confirmation",
+                    transferReference
+                };
+
+                localStorage.setItem(
+                    "cafeCurrentOrder",
+                    JSON.stringify(order)
+                );
+
+                showMessage(
+                    result.message ||
+                    "Your transfer details have been submitted. The café will confirm your payment.",
+                    "success"
+                );
+
+                continueButton.textContent = "Transfer Submitted";
+                return;
+            }
+
+        } catch (error) {
+            console.error("Payment error:", error);
+
+            showMessage(error.message, "error");
+
+            continueButton.disabled = false;
+            continueButton.textContent = "Continue to Payment";
+        }
+    });
+
+    // PAYSTACK RETURN VERIFICATION
+
+    const params = new URLSearchParams(window.location.search);
+
+    const returnedReference =
+        params.get("reference") ||
+        params.get("trxref");
+
+    if (returnedReference) {
+        try {
+            continueButton.disabled = true;
+            showMessage("Verifying your payment...");
+
+            const result = await gatewayRequest(
+                "verify_payment",
+                { reference: returnedReference }
+            );
+
+            if (result.paid) {
+                order.status = "Paid";
+
+                order.payment = {
+                    method: "paystack",
+                    status: "paid",
+                    reference: returnedReference
+                };
+
+                localStorage.setItem(
+                    "cafeCurrentOrder",
+                    JSON.stringify(order)
+                );
+
+                showMessage(
+                    "Payment successful! Your payment has been confirmed.",
+                    "success"
+                );
+            } else {
+                showMessage(
+                    "Your payment has not been confirmed yet. Please contact the café if money was deducted.",
+                    "error"
+                );
+            }
+
+        } catch (error) {
+            console.error("Verification error:", error);
+
+            showMessage(
+                error.message || "Payment verification failed.",
+                "error"
+            );
+        }
+    }
+
+});
+</script>
+
+</body>
+</html>
