@@ -6,13 +6,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Checkout | Brew & Co.</title>
+    <title>Checkout</title>
 
     <link rel="stylesheet" href="checkout.css">
 
+    <style>
+        [hidden] {
+            display: none !important;
+        }
+    </style>
+
     <script src="cafe-config.js" defer></script>
-<script src="cafe-connection.js" defer></script>
-<script src="checkout.js" defer></script>
+    <script src="cafe-connection.js" defer></script>
+    <script src="checkout.js" defer></script>
 </head>
 
 <body>
@@ -23,7 +29,7 @@
         ← Back to Cart
     </a>
 
-    <h1 id="siteBusinessName">Brew & Co.</h1>
+    <h1 id="siteBusinessName">Your Business</h1>
 
     <hr class="header-line">
 
@@ -36,34 +42,151 @@
         <p>Complete your order</p>
     </div>
 
+    <!-- ORDER METHOD -->
+
     <section class="order-method">
 
         <h3>How would you like your order?</h3>
 
         <div class="method-options">
 
-            <button type="button">Dine In</button>
-            <button type="button">Takeaway</button>
-            <button type="button">Delivery</button>
+            <button type="button" data-method="Dine In">
+                Dine In
+            </button>
+
+            <button type="button" data-method="Takeaway">
+                Takeaway
+            </button>
+
+            <button type="button" data-method="Delivery">
+                Delivery
+            </button>
 
         </div>
 
     </section>
 
-    <section class="customer-details" id="customerDetails">
+    <!-- CUSTOMER DETAILS -->
 
-        <h3>Select your table</h3>
+    <section class="customer-details" id="customerDetails" hidden>
 
-        <div class="table-options">
+        <!-- DINE IN -->
 
-            <button type="button">Table 1</button>
-            <button type="button">Table 2</button>
-            <button type="button">Table 3</button>
-            <button type="button">Table 4</button>
-            <button type="button">Table 5</button>
-            <button type="button">Table 6</button>
+        <div id="dineInSection" hidden>
+
+            <h3>Select your table</h3>
+
+            <div class="table-options">
+
+                <button type="button" data-table="Table 1">Table 1</button>
+                <button type="button" data-table="Table 2">Table 2</button>
+                <button type="button" data-table="Table 3">Table 3</button>
+                <button type="button" data-table="Table 4">Table 4</button>
+                <button type="button" data-table="Table 5">Table 5</button>
+                <button type="button" data-table="Table 6">Table 6</button>
+
+            </div>
 
         </div>
+
+        <!-- TAKEAWAY -->
+
+        <div id="takeawaySection" hidden>
+
+            <h3>Takeaway details</h3>
+
+            <div class="checkout-form-group">
+
+                <label for="takeawayName">Your name</label>
+
+                <input
+                    type="text"
+                    id="takeawayName"
+                    placeholder="Enter your name"
+                >
+
+            </div>
+
+            <div class="checkout-form-group">
+
+                <label for="takeawayPhone">Phone number</label>
+
+                <input
+                    type="tel"
+                    id="takeawayPhone"
+                    placeholder="Enter your phone number"
+                >
+
+            </div>
+
+            <div class="checkout-form-group">
+
+                <label for="pickupTime">Preferred pickup time</label>
+
+                <input
+                    type="time"
+                    id="pickupTime"
+                >
+
+            </div>
+
+        </div>
+
+        <!-- DELIVERY -->
+
+        <div id="deliverySection" hidden>
+
+            <h3>Delivery details</h3>
+
+            <div class="checkout-form-group">
+
+                <label for="deliveryName">Your name</label>
+
+                <input
+                    type="text"
+                    id="deliveryName"
+                    placeholder="Enter your name"
+                >
+
+            </div>
+
+            <div class="checkout-form-group">
+
+                <label for="deliveryPhone">Phone number</label>
+
+                <input
+                    type="tel"
+                    id="deliveryPhone"
+                    placeholder="Enter your phone number"
+                >
+
+            </div>
+
+            <div class="checkout-form-group">
+
+                <label for="customerAddress">Delivery address</label>
+
+                <textarea
+                    id="customerAddress"
+                    placeholder="Enter your complete delivery address"
+                ></textarea>
+
+            </div>
+
+            <div class="checkout-form-group">
+
+                <label for="deliveryDirections">Additional directions</label>
+
+                <textarea
+                    id="deliveryDirections"
+                    placeholder="Nearby landmark or directions (optional)"
+                ></textarea>
+
+            </div>
+
+        </div>
+
+        <!-- SHARED NOTES -->
 
         <div class="notes-section">
 
@@ -71,65 +194,60 @@
 
             <textarea
                 id="orderNotes"
-                placeholder="Any special request?">
-            </textarea>
+                placeholder="Any special request?"
+            ></textarea>
 
         </div>
 
     </section>
+
+    <!-- ORDER SUMMARY -->
 
     <section class="order-summary">
 
         <h3>Your Order</h3>
 
-        <div id="checkoutItems">
-            <!-- Cart items will appear here -->
-        </div>
+        <div id="checkoutItems"></div>
 
         <hr>
 
         <div class="summary-row">
+
             <span>Subtotal</span>
+
             <span id="checkoutSubtotal">₦0</span>
+
         </div>
 
         <div class="summary-row">
+
             <span>Delivery fee</span>
-            <span id="checkoutDelivery">Calculated at checkout</span>
+
+            <span id="checkoutDelivery">₦0</span>
+
         </div>
 
         <hr>
 
         <div class="summary-total">
+
             <span>Total</span>
+
             <span id="checkoutTotal">₦0</span>
+
         </div>
 
     </section>
 
-    <button type="button" class="place-order-btn" id="placeOrderBtn">
+    <button
+        type="button"
+        class="place-order-btn"
+        id="placeOrderBtn"
+    >
         Place Order →
     </button>
 
 </main>
-
-<script>
-
-document.addEventListener("DOMContentLoaded", () => {
-
-    const settings = JSON.parse(
-        localStorage.getItem("cafeSettingsDraft")
-    ) || {};
-
-    const businessName = document.getElementById("siteBusinessName");
-
-    if (settings.businessName && businessName) {
-        businessName.textContent = settings.businessName;
-    }
-
-});
-
-</script>
 
 </body>
 </html>
