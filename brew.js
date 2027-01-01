@@ -1,87 +1,289 @@
 
-// ==========================================
-// CAFE CUSTOMISER
-// CUSTOMER HOMEPAGE JAVASCRIPT
-// ==========================================
+/* ============================================
+   CAFE CUSTOMISER
+   CUSTOMER HOMEPAGE JAVASCRIPT
+
+   LIVE CUSTOMER WEBSITE:
+   - Loads business settings from customer gateway
+   - Loads latest products from customer gateway
+   - Supports multiple business owners
+   - Uses each owner's permanent Business ID
+   - Supports customer authentication
+   - Supports local preview when no deployment
+     configuration is available
+============================================ */
 
 
-// ==========================================
-// 1. LOAD SAVED BUSINESS SETTINGS
-// ==========================================
+/* ============================================
+   1. CUSTOMER CONFIGURATION
+============================================ */
+
+function getCustomerConfig() {
+
+    return window.CAFE_CUSTOMER_CONFIG || {};
+
+}
+
+
+/* ============================================
+   2. REQUEST CUSTOMER GATEWAY
+============================================ */
+
+async function callCustomerGateway(action) {
+
+    const config = getCustomerConfig();
+
+    const gatewayUrl = config.gatewayUrl;
+
+    const businessId = config.businessId;
+
+    if (!gatewayUrl || !businessId) {
+
+        throw new Error(
+            "Customer website configuration is incomplete."
+        );
+
+    }
+
+    const response = await fetch(gatewayUrl, {
+
+        method: "POST",
+
+        headers: {
+            "Content-Type": "application/json"
+        },
+
+        body: JSON.stringify({
+
+            action: action,
+
+            payload: {
+                businessId: businessId
+            }
+
+        })
+
+    });
+
+
+    const result = await response.json();
+
+    if (!response.ok || result.success === false || result.error) {
+
+        throw new Error(
+            result.error || "Could not load business information."
+        );
+
+    }
+
+    return result;
+
+}
+
+
+/* ============================================
+   3. LOAD LIVE BUSINESS SETTINGS
+============================================ */
 
 async function getCafeSettings() {
 
     try {
 
-        const connection = window.CafeConnection;
+        const result = await callCustomerGateway(
+            "get_public_settings"
+        );
 
-        if (connection && typeof connection.getSettings === "function") {
-
-            const settings = await connection.getSettings();
-
-            return settings && typeof settings === "object"
-                ? settings
+        return result.settings &&
+            typeof result.settings === "object"
+                ? result.settings
                 : {};
-
-        }
-
-        // Compatibility fallback for older saved websites.
-
-        const saved = localStorage.getItem("cafeSettingsDraft");
-
-        return saved ? JSON.parse(saved) : {};
 
     } catch (error) {
 
-        console.error("Settings could not be loaded:", error);
+        console.error(
+            "Live business settings could not be loaded:",
+            error
+        );
 
-        return {};
+        throw error;
 
     }
 
 }
 
 
-// ==========================================
-// 2. LOAD SAVED PRODUCTS
-// ==========================================
+/* ============================================
+   4. LOAD LIVE PRODUCTS
+============================================ */
 
 async function getCafeProducts() {
 
     try {
 
-        const connection = window.CafeConnection;
+        const result = await callCustomerGateway(
+            "get_public_products"
+        );
 
-        if (connection && typeof connection.getProducts === "function") {
-
-            const products = await connection.getProducts();
-
-            return Array.isArray(products) ? products : [];
-
-        }
-
-        // Compatibility fallback for older saved websites.
-
-        const saved = localStorage.getItem("cafeProductsDraft");
-
-        const products = saved ? JSON.parse(saved) : [];
-
-        return Array.isArray(products) ? products : [];
+        return Array.isArray(result.products)
+            ? result.products
+            : [];
 
     } catch (error) {
 
-        console.error("Products could not be loaded:", error);
+        console.error(
+            "Live products could not be loaded:",
+            error
+        );
 
-        return [];
+        throw error;
 
     }
 
 }
 
 
-// ==========================================
-// 3. UPDATE HOMEPAGE TEXT
-// ==========================================
+/* ============================================
+   5. LOCAL PREVIEW FALLBACK
+
+   Used only when the website has not yet
+   received its customer deployment configuration.
+============================================ */
+
+async function getLocalPreviewData() {
+
+    const connection = window.CafeConnection;
+
+    let settings = {};
+
+    let products = [];
+
+
+    try {
+
+        if (
+            connection &&
+            typeof connection.getSettings === "function"
+        ) {
+
+            settings = await connection.getSettings() || {};
+
+        } else {
+
+            const saved = localStorage.getItem(
+                "cafeSettingsDraft"
+            );
+
+            settings = saved ? JSON.parse(saved) : {};
+
+        }
+
+    } catch (error) {
+
+        console.error("Local settings error:", error);
+
+    }
+
+
+    try {
+
+        if (
+            connection &&
+            typeof connection.getProducts === "function"
+        ) {
+
+            products = await connection.getProducts();
+
+        } else {
+
+            const saved = localStorage.getItem(
+                "cafeProductsDraft"
+            );
+
+            products = saved ? JSON.parse(saved) : [];
+
+        }
+
+    } catch (error) {
+
+        console.error("Local products error:", error);
+
+    }
+
+
+    return {
+
+        settings: settings &&
+            typeof settings === "object"
+                ? settings
+                : {},
+
+        products: Array.isArray(products)
+            ? products
+            : []
+
+    };
+
+}
+
+
+/* ============================================
+   6. LOAD WEBSITE DATA
+
+   Live deployment:
+   Customer gateway → owner's Supabase.
+
+   Local preview:
+   CafeConnection → local saved data.
+============================================ */
+
+async function loadCustomerWebsiteData() {
+
+    const config = getCustomerConfig();
+
+
+    if (config.gatewayUrl && config.businessId) {
+
+        console.log(
+            "Loading live customer website data..."
+        );
+
+
+        const [settings, products] = await Promise.all([
+
+            getCafeSettings(),
+
+            getCafeProducts()
+
+        ]);
+
+
+        return {
+            settings,
+            products,
+            source: "live"
+        };
+
+    }
+
+
+    console.log(
+        "No customer deployment configuration found. Loading local preview."
+    );
+
+
+    const localData = await getLocalPreviewData();
+
+    return {
+        ...localData,
+        source: "local"
+    };
+
+}
+
+
+/* ============================================
+   7. UPDATE HOMEPAGE TEXT
+============================================ */
 
 function updateText(selector, value) {
 
@@ -100,9 +302,9 @@ function updateText(selector, value) {
 }
 
 
-// ==========================================
-// 4. BUSINESS INFORMATION
-// ==========================================
+/* ============================================
+   8. BUSINESS INFORMATION
+============================================ */
 
 function applyBusinessInformation(settings) {
 
@@ -110,16 +312,40 @@ function applyBusinessInformation(settings) {
 
     const logo = settings.businessLogo;
 
-    const heading = document.getElementById("siteBusinessName");
+    const heading = document.getElementById(
+        "siteBusinessName"
+    );
 
-    const footerName = document.getElementById("footerBusinessName");
+    const footerName = document.getElementById(
+        "footerBusinessName"
+    );
 
 
     if (name) {
 
-        if (heading) heading.textContent = name;
+        if (heading) {
 
-        if (footerName) footerName.textContent = name;
+            // Remove the previous text without removing the logo.
+
+            const existingLogo = heading.querySelector(
+                ".business-logo"
+            );
+
+            heading.textContent = name;
+
+            if (existingLogo) {
+
+                heading.prepend(existingLogo);
+
+            }
+
+        }
+
+        if (footerName) {
+
+            footerName.textContent = name;
+
+        }
 
         document.title = name;
 
@@ -130,17 +356,23 @@ function applyBusinessInformation(settings) {
 
     if (heading && logo) {
 
-        const existingLogo = heading.querySelector(".business-logo");
+        let logoImage = heading.querySelector(
+            ".business-logo"
+        );
 
-        if (existingLogo) existingLogo.remove();
+        if (!logoImage) {
 
-        const logoImage = document.createElement("img");
+            logoImage = document.createElement("img");
 
-        logoImage.className = "business-logo";
+            logoImage.className = "business-logo";
+
+        }
 
         logoImage.src = logo;
 
-        logoImage.alt = name ? name + " logo" : "Business logo";
+        logoImage.alt = name
+            ? name + " logo"
+            : "Business logo";
 
         logoImage.style.width = "45px";
 
@@ -159,12 +391,17 @@ function applyBusinessInformation(settings) {
 
     // TAGLINE
 
-    updateText("#footerTagline", settings.tagline);
+    updateText(
+        "#footerTagline",
+        settings.tagline
+    );
 
 
     // COPYRIGHT
 
-    const copyright = document.getElementById("copyrightText");
+    const copyright = document.getElementById(
+        "copyrightText"
+    );
 
     if (copyright && name) {
 
@@ -178,20 +415,25 @@ function applyBusinessInformation(settings) {
 
     // EMAIL
 
-    const emailLink = document.getElementById("businessEmailLink");
+    const emailLink = document.getElementById(
+        "businessEmailLink"
+    );
 
     if (emailLink && settings.businessEmail) {
 
         emailLink.textContent = settings.businessEmail;
 
-        emailLink.href = "mailto:" + settings.businessEmail;
+        emailLink.href =
+            "mailto:" + settings.businessEmail;
 
     }
 
 
     // PHONE
 
-    const phoneLink = document.getElementById("businessPhoneLink");
+    const phoneLink = document.getElementById(
+        "businessPhoneLink"
+    );
 
     if (phoneLink && settings.businessPhone) {
 
@@ -205,23 +447,37 @@ function applyBusinessInformation(settings) {
 
     // ADDRESS
 
-    const addressCard = document.getElementById("businessAddressCard");
+    const addressCard = document.getElementById(
+        "businessAddressCard"
+    );
 
-    const addressText = document.getElementById("businessAddressText");
+    const addressText = document.getElementById(
+        "businessAddressText"
+    );
 
-    if (addressCard && addressText && settings.businessAddress) {
+    if (addressCard && addressText) {
 
-        addressText.textContent = settings.businessAddress;
+        if (settings.businessAddress) {
 
-        addressCard.hidden = false;
+            addressText.textContent =
+                settings.businessAddress;
+
+            addressCard.hidden = false;
+
+        } else {
+
+            addressCard.hidden = true;
+
+        }
 
     }
 
 
     // INSTAGRAM
 
-    const instagramLink =
-        document.getElementById("businessInstagramLink");
+    const instagramLink = document.getElementById(
+        "businessInstagramLink"
+    );
 
     if (instagramLink && settings.instagramLink) {
 
@@ -232,19 +488,29 @@ function applyBusinessInformation(settings) {
 }
 
 
-// ==========================================
-// 5. HOMEPAGE CONTENT
-// ==========================================
+/* ============================================
+   9. HOMEPAGE CONTENT
+============================================ */
 
 function applyHomepageContent(settings) {
 
+
     // HERO SECTION
 
-    updateText(".hero-content span", settings.heroLabel);
+    updateText(
+        ".hero-content span",
+        settings.heroLabel
+    );
 
-    updateText(".hero-content h2", settings.heroHeading);
+    updateText(
+        ".hero-content h2",
+        settings.heroHeading
+    );
 
-    const heroHeading = document.querySelector(".hero-content h2");
+
+    const heroHeading = document.querySelector(
+        ".hero-content h2"
+    );
 
     if (heroHeading && settings.heroHeading) {
 
@@ -252,10 +518,16 @@ function applyHomepageContent(settings) {
 
     }
 
-    updateText(".hero-content p", settings.heroDescription);
+
+    updateText(
+        ".hero-content p",
+        settings.heroDescription
+    );
 
 
-    const heroImage = document.querySelector(".hero-image img");
+    const heroImage = document.querySelector(
+        ".hero-image img"
+    );
 
     if (heroImage && settings.heroImage) {
 
@@ -270,22 +542,29 @@ function applyHomepageContent(settings) {
 
     // ABOUT SECTION
 
-    updateText(".about-heading p", settings.aboutDescription);
+    updateText(
+        ".about-heading p",
+        settings.aboutDescription
+    );
+
 
     updateText(
         ".about-card:nth-child(1) h3",
         settings.aboutCard1Title
     );
 
+
     updateText(
         ".about-card:nth-child(1) p",
         settings.aboutCard1Description
     );
 
+
     updateText(
         ".about-card:nth-child(2) h3",
         settings.aboutCard2Title
     );
+
 
     updateText(
         ".about-card:nth-child(2) p",
@@ -295,26 +574,45 @@ function applyHomepageContent(settings) {
 
     // MENU SECTION
 
-    updateText(".menu-heading > h2", settings.menuHeading);
+    updateText(
+        ".menu-heading > h2",
+        settings.menuHeading
+    );
 
-    updateText(".menu-heading > p", settings.menuDescription);
+
+    updateText(
+        ".menu-heading > p",
+        settings.menuDescription
+    );
 
 
     // CONTACT BANNER
 
-    updateText(".contact-text h2", settings.bannerHeading);
+    updateText(
+        ".contact-text h2",
+        settings.bannerHeading
+    );
 
-    updateText(".contact-text p", settings.bannerDescription);
+
+    updateText(
+        ".contact-text p",
+        settings.bannerDescription
+    );
 
 
     // CONTACT SECTION
 
-    updateText(".contact-heading h2", settings.contactHeading);
+    updateText(
+        ".contact-heading h2",
+        settings.contactHeading
+    );
+
 
     updateText(
         ".contact-details .contact-card:nth-child(1) h3",
         settings.emailCardTitle
     );
+
 
     updateText(
         ".contact-details .contact-card:nth-child(2) h3",
@@ -324,17 +622,21 @@ function applyHomepageContent(settings) {
 }
 
 
-// ==========================================
-// 6. DYNAMIC MENU
-// ==========================================
+/* ============================================
+   10. DYNAMIC MENU
+============================================ */
 
 function renderDynamicMenu(products) {
 
-    const menuContainer = document.getElementById("menuCards");
+    const menuContainer = document.getElementById(
+        "menuCards"
+    );
 
     if (!menuContainer) {
 
-        console.error("Menu container was not found.");
+        console.error(
+            "Menu container was not found."
+        );
 
         return;
 
@@ -348,7 +650,9 @@ function renderDynamicMenu(products) {
 
     if (!products.length) {
 
-        const emptyMessage = document.createElement("div");
+        const emptyMessage = document.createElement(
+            "div"
+        );
 
         emptyMessage.className = "menu-empty-state";
 
@@ -363,7 +667,8 @@ function renderDynamicMenu(products) {
 
         const heading = document.createElement("h3");
 
-        heading.textContent = "Our menu is coming soon!";
+        heading.textContent =
+            "Our menu is coming soon!";
 
         heading.style.marginBottom = "12px";
 
@@ -420,7 +725,8 @@ function renderDynamicMenu(products) {
 
         const name = document.createElement("h3");
 
-        name.textContent = product.name || "Unnamed product";
+        name.textContent =
+            product.name || "Unnamed product";
 
 
         const details = document.createElement("span");
@@ -441,37 +747,50 @@ function renderDynamicMenu(products) {
     });
 
 
-    console.log("Loaded products:", products.length);
+    console.log(
+        "Loaded products:",
+        products.length
+    );
 
 }
 
 
-// ==========================================
-// 7. CUSTOMER GREETING
-// ==========================================
+/* ============================================
+   11. CUSTOMER GREETING
+============================================ */
 
 async function loadCustomerGreeting(settings) {
 
-    const welcomeName = document.getElementById("welcomeName");
+    const welcomeName = document.getElementById(
+        "welcomeName"
+    );
 
-    const welcomeHeading =
-        document.querySelector(".welcome-section h2");
+    const welcomeHeading = document.querySelector(
+        ".welcome-section h2"
+    );
 
 
     if (!welcomeName || !welcomeHeading) return;
 
 
-    // NO HARDCODED SUPABASE CREDENTIALS.
+    const config = getCustomerConfig();
 
-    const supabaseURL = settings.supabaseUrl;
+    const supabaseURL = config.supabaseUrl;
 
-    const supabaseKey = settings.supabasePublishableKey;
+    const supabaseKey =
+        config.supabasePublishableKey;
 
 
-    if (!supabaseURL || !supabaseKey || !window.supabase) {
+    if (
+        !supabaseURL ||
+        !supabaseKey ||
+        !window.supabase
+    ) {
 
         welcomeHeading.textContent =
-            "Welcome to " + (settings.businessName || "our business") + ".";
+            "Welcome to " +
+            (settings.businessName || "our business") +
+            ".";
 
         return;
 
@@ -494,7 +813,10 @@ async function loadCustomerGreeting(settings) {
 
         if (error) {
 
-            console.error("Could not get customer:", error);
+            console.error(
+                "Could not get customer:",
+                error
+            );
 
         }
 
@@ -515,23 +837,31 @@ async function loadCustomerGreeting(settings) {
 
     } catch (error) {
 
-        console.error("Customer greeting error:", error);
+        console.error(
+            "Customer greeting error:",
+            error
+        );
 
     }
 
 }
 
 
-// ==========================================
-// 8. CONTACT FORM
-// EMAILJS REMOVED COMPLETELY
-// ==========================================
+/* ============================================
+   12. CONTACT FORM
+============================================ */
 
 function setupContactForm() {
 
-    const form = document.querySelector(".contact-form");
+    const form = document.querySelector(
+        ".contact-form"
+    );
 
-    if (!form) return;
+    if (!form || form.dataset.initialized === "true") {
+        return;
+    }
+
+    form.dataset.initialized = "true";
 
 
     form.addEventListener("submit", function(event) {
@@ -548,45 +878,119 @@ function setupContactForm() {
 }
 
 
-// ==========================================
-// 9. START HOMEPAGE
-// ==========================================
+/* ============================================
+   13. HOMEPAGE ERROR DISPLAY
+============================================ */
+
+function showHomepageError() {
+
+    const menuContainer = document.getElementById(
+        "menuCards"
+    );
+
+    if (!menuContainer) return;
+
+
+    menuContainer.replaceChildren();
+
+
+    const message = document.createElement("div");
+
+    message.className = "menu-empty-state";
+
+    message.style.textAlign = "center";
+
+    message.style.width = "100%";
+
+    message.style.padding = "45px 20px";
+
+    message.style.gridColumn = "1 / -1";
+
+
+    const heading = document.createElement("h3");
+
+    heading.textContent =
+        "We're having trouble loading the website.";
+
+
+    const description = document.createElement("p");
+
+    description.textContent =
+        "Please refresh the page or try again shortly.";
+
+
+    message.appendChild(heading);
+
+    message.appendChild(description);
+
+    menuContainer.appendChild(message);
+
+}
+
+
+/* ============================================
+   14. START HOMEPAGE
+============================================ */
 
 async function startHomepage() {
 
-    console.log("Café homepage is starting.");
+    console.log(
+        "Café customer homepage is starting."
+    );
 
 
     try {
 
-        // INITIALISE THE SHARED CONNECTION
+        const config = getCustomerConfig();
 
-        const connection = window.CafeConnection;
+
+        // INITIALISE LOCAL CONNECTION ONLY
+        // WHEN USING LOCAL PREVIEW.
 
         if (
-            connection &&
-            typeof connection.initialize === "function"
+            !config.gatewayUrl ||
+            !config.businessId
         ) {
 
-            await connection.initialize();
+            const connection = window.CafeConnection;
+
+            if (
+                connection &&
+                typeof connection.initialize === "function"
+            ) {
+
+                await connection.initialize();
+
+            }
 
         }
 
 
-        // LOAD SAVED DATA
+        // LOAD WEBSITE DATA
 
-        const [settings, products] = await Promise.all([
-
-            getCafeSettings(),
-
-            getCafeProducts()
-
-        ]);
+        const websiteData =
+            await loadCustomerWebsiteData();
 
 
-        console.log("Business settings loaded:", settings);
+        const settings = websiteData.settings;
 
-        console.log("Products loaded:", products.length);
+        const products = websiteData.products;
+
+
+        console.log(
+            "Website data source:",
+            websiteData.source
+        );
+
+        console.log(
+            "Business settings loaded:",
+            settings
+        );
+
+        console.log(
+            "Products loaded:",
+            products.length
+        );
 
 
         // APPLY BUSINESS INFORMATION
@@ -614,20 +1018,28 @@ async function startHomepage() {
         setupContactForm();
 
 
-        console.log("Café homepage loaded successfully.");
+        console.log(
+            "Café homepage loaded successfully."
+        );
+
 
     } catch (error) {
 
-        console.error("Homepage loading failed:", error);
+        console.error(
+            "Homepage loading failed:",
+            error
+        );
+
+        showHomepageError();
 
     }
 
 }
 
 
-// ==========================================
-// 10. WAIT FOR PAGE TO LOAD
-// ==========================================
+/* ============================================
+   15. WAIT FOR PAGE TO LOAD
+============================================ */
 
 if (document.readyState === "loading") {
 
