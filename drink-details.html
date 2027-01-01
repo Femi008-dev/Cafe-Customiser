@@ -5,32 +5,40 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Product Details | Brew & Co.</title>
+    <title>Product Details</title>
 
     <link rel="stylesheet" href="drink-details.css">
+
+    <style>
+        [hidden] {
+            display: none !important;
+        }
+    </style>
 </head>
 
 <body>
 
-    <a href="home.html#menu" class="back-link">← Back</a>
+    <a href="home.html#menu" class="back-link">
+        ← Back
+    </a>
 
-    <main class="drink-container">
+    <main class="drink-container" id="productPage" hidden>
 
         <div class="drink-image">
             <img
                 id="drinkImage"
-                src="images/Iced-latte.JPEG"
+                src=""
                 alt="Product image"
             >
         </div>
 
         <div class="drink-info">
 
-            <h1 id="drinkName">Product Name</h1>
+            <h1 id="drinkName"></h1>
 
             <p id="drinkDescription"></p>
 
-            <h2 id="drinkPrice">₦0</h2>
+            <h2 id="drinkPrice"></h2>
 
             <div class="custom-options">
 
@@ -56,12 +64,29 @@
                 <h3>Quantity</h3>
 
                 <div class="quantity-control">
-                    <button id="decreaseQty" type="button">−</button>
+
+                    <button
+                        id="decreaseQty"
+                        type="button"
+                    >
+                        −
+                    </button>
+
                     <span id="quantity">1</span>
-                    <button id="increaseQty" type="button">+</button>
+
+                    <button
+                        id="increaseQty"
+                        type="button"
+                    >
+                        +
+                    </button>
+
                 </div>
 
-                <button id="addToCart" type="button">
+                <button
+                    id="addToCart"
+                    type="button"
+                >
                     Add to Cart
                 </button>
 
@@ -70,6 +95,13 @@
         </div>
 
     </main>
+
+    <p
+        id="productLoading"
+        style="text-align:center;padding:30px;"
+    >
+        Loading product...
+    </p>
 
     <script src="cafe-config.js"></script>
     <script src="cafe-connection.js"></script>
