@@ -912,6 +912,7 @@
         return await invokeGateway(action, payload);
     }
 
+    // 
     // ==========================================
     // 14. LOCAL DATA MIGRATION
     // ==========================================
@@ -923,6 +924,31 @@
             ownerId +
             ":" +
             projectRef
+        );
+    }
+
+    // Creates a small fingerprint without storing
+    // another copy of potentially large product images.
+    function createMigrationFingerprint(settings, products) {
+
+        const value = JSON.stringify({
+            settings,
+            products
+        });
+
+        let hash = 2166136261;
+
+        for (let i = 0; i < value.length; i++) {
+
+            hash ^= value.charCodeAt(i);
+
+            hash = Math.imul(hash, 16777619);
+        }
+
+        return (
+            (hash >>> 0).toString(16) +
+            "-" +
+            value.length
         );
     }
 
@@ -950,6 +976,38 @@
             );
         }
 
+        // Check whether this exact local data was
+        // already successfully transferred.
+        const migrationKey = getMigrationKey(
+            ownerId,
+            projectRef
+        );
+
+        const fingerprint = createMigrationFingerprint(
+            localSettings,
+            localProducts
+        );
+
+        const previousMigration = await readPersistentStorage(
+            migrationKey,
+            null
+        );
+
+        if (
+            previousMigration &&
+            previousMigration.status === "complete" &&
+            previousMigration.fingerprint === fingerprint
+        ) {
+
+            return {
+                migrated: false,
+                conflict: false,
+                message:
+                    "Your existing business data has already been transferred to Supabase."
+            };
+        }
+
+        // Retrieve existing remote data.
         const remoteSettingsResult =
             await invokeGateway("get_settings");
 
@@ -957,71 +1015,190 @@
             await invokeGateway("get_products");
 
         const remoteSettings =
-            remoteSettingsResult.settings || {};
+            isPlainObject(remoteSettingsResult.settings)
+                ? remoteSettingsResult.settings
+                : {};
 
         const remoteProducts =
             Array.isArray(remoteProductsResult.products)
                 ? remoteProductsResult.products
                 : [];
 
-        const remoteHasData =
-            hasObjectContent(remoteSettings) ||
-            remoteProducts.length > 0;
+        // Determine whether local data exists.
+        const localHasSettings =
+            hasObjectContent(localSettings);
 
-        if (remoteHasData) {
-
-            writeStorage(
-                getMigrationKey(ownerId, projectRef),
-                "complete"
-            );
-
-            return {
-                migrated: false,
-                conflict: true,
-                message:
-                    "Your Supabase project already contains business data. Your browser copy has been preserved."
-            };
-        }
-
-        const localHasData =
-            hasObjectContent(localSettings) ||
+        const localHasProducts =
             localProducts.length > 0;
 
+        const localHasData =
+            localHasSettings || localHasProducts;
+
+        // ======================================
+        // MERGE BUSINESS SETTINGS
+        // ======================================
+
+        let mergedSettings = {
+            ...remoteSettings,
+            ...localSettings
+        };
+
+        if (localHasSettings) {
+
+            const businessName = String(
+                localSettings.businessName ||
+                remoteSettings.businessName ||
+                ""
+            ).trim();
+
+            if (businessName) {
+
+                // Make sure the permanent Business ID
+                // exists before saving the migrated settings.
+                const businessResult = await invokeGateway(
+                    "get_or_create_business",
+                    {
+                        businessName
+                    }
+                );
+
+                const businessId =
+                    businessResult?.business?.businessId;
+
+                if (!businessId) {
+                    throw new Error(
+                        "Your Business ID could not be confirmed. Your local data has been preserved."
+                    );
+                }
+
+                mergedSettings.businessId = businessId;
+            }
+
+            // Local settings take priority when
+            // the same setting exists in both places.
+            await invokeGateway(
+                "save_settings",
+                {
+                    settings: mergedSettings
+                }
+            );
+        }
+
+        // ======================================
+        // MERGE PRODUCTS
+        // ======================================
+
+        if (localHasProducts) {
+
+            const productMap = new Map();
+
+            // Add existing Supabase products first.
+            for (const product of remoteProducts) {
+
+                if (!isPlainObject(product)) {
+                    throw new Error(
+                        "An existing Supabase product could not be read safely."
+                    );
+                }
+
+                const productId = String(
+                    product.id ||
+                    product.product_id ||
+                    ""
+                ).trim();
+
+                if (!productId) {
+                    throw new Error(
+                        "An existing Supabase product has no ID. Your products have been preserved."
+                    );
+                }
+
+                productMap.set(
+                    productId,
+                    {
+                        ...product,
+                        id: productId
+                    }
+                );
+            }
+
+            // Add local products.
+            // If an ID already exists, the local
+            // version takes priority.
+            for (const product of localProducts) {
+
+                if (!isPlainObject(product)) {
+                    throw new Error(
+                        "One of your local products is invalid."
+                    );
+                }
+
+                const productId = String(
+                    product.id ||
+                    product.product_id ||
+                    ""
+                ).trim();
+
+                if (!productId) {
+                    throw new Error(
+                        "One of your local products has no ID. Please check your product list."
+                    );
+                }
+
+                productMap.set(
+                    productId,
+                    {
+                        ...product,
+                        id: productId
+                    }
+                );
+            }
+
+            const mergedProducts = Array.from(
+                productMap.values()
+            );
+
+            await invokeGateway(
+                "save_products",
+                {
+                    products: mergedProducts
+                }
+            );
+        }
+
+        // ======================================
+        // SAVE MIGRATION CONFIRMATION
+        // ======================================
+
+        // Only mark complete after all required
+        // remote saves have succeeded.
+        await writePersistentStorage(
+            migrationKey,
+            {
+                status: "complete",
+                fingerprint,
+                completedAt: new Date().toISOString()
+            }
+        );
+
         if (!localHasData) {
+
             return {
                 migrated: false,
                 conflict: false,
                 message:
-                    "Your Supabase project is connected. No existing browser data needs migrating."
+                    "Your Supabase project is connected. There was no local business data to transfer."
             };
         }
-
-        if (hasObjectContent(localSettings)) {
-            await invokeGateway(
-                "save_settings",
-                { settings: localSettings }
-            );
-        }
-
-        if (localProducts.length > 0) {
-            await invokeGateway(
-                "save_products",
-                { products: localProducts }
-            );
-        }
-
-        writeStorage(
-            getMigrationKey(ownerId, projectRef),
-            "complete"
-        );
 
         return {
             migrated: true,
             conflict: false,
             message:
-                "Your browser settings and products have been transferred to Supabase."
+                "Your local business settings and products have been successfully transferred and combined with your Supabase data."
         };
     }
+
 
     // ==========================================
     // 15. CONNECTION MODE
